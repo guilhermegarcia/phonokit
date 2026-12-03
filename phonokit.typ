@@ -231,7 +231,7 @@
 #show link: set text(fill: blue)
 #show ref: set text(fill: rgb(200, 0, 0))
 
-#let version = text(size: 0.8em)[`v 0.8.2`]
+#let version = text(size: 0.8em)[`v 0.8.3`]
 
 // NOTE: Begin doc here
 #title([#logo #h(1fr) #version])
@@ -293,6 +293,7 @@ Any questions, comments or suggestions should be posted to the repository below 
 
 #heading(numbering: none, outlined: false)[Version history: what's new?]
 
+`0.8.3` - `#autoseg()`: `arrow` and `dash` per link; links from multilinked tones start at the tone\
 `0.8.2` - `#feat()`: leading signs (+, –, ±) spaced so feature names line up in any font\
 `0.8.1` - `#vowels()`: vowel length (#box(ipa("[a:]"))), new arrows and highlights, auto nasals; `;` for #box(ipa("[ˑ]"))\
 `0.8.0` - Tones (#box(ipa("[ma \\tone{51}]")), accents), #box(ipa("\\apicals")) #box(ipa("\\apicalr")), `,` stress, `empty-nucleus`; `#sound-shift()` labels; fixes\
@@ -379,7 +380,7 @@ All functions in #logo require the Charis font @charis_sil to work as intended o
   supplement: "Code",
   kind: "code",
   ```typst
-  #import "@preview/phonokit:0.8.2": *
+  #import "@preview/phonokit:0.8.3": *
   #phonokit-init(font: "New Computer Modern") // <- add to the top of your document
   ```,
 ) <code-font>
@@ -1379,7 +1380,7 @@ Another key function in #logo is `#autoseg()`, introduced in version 0.3.5. The 
   ],
 )
 
-As can be seen in the figure, `#autoseg()` accepts the same inputs as `#ipa()`. Here, inputs are arrays, so each phoneme must be entered individually. This results in more flexibility, as you can add empty spaces, symbols for domain boundaries, etc. The argument `features` works the same way. In this particular case, only one feature is present (in position 2, since we count from zero). That position is aligned with the segment "n": this automatically draws a vertical line linking segment to feature. Indices are key because the argument `links` depends on them. For the spreading to be represented here, `links` is defined as *an array of tuples* `((2,1),)`, hence the commas. Read this as "draw a link from index 2 to index 1". Finally, `spacing` allows you to conveniently set the inter-segmental spacing (lines and links are adjusted accordingly). The argument `arrow` simply asks whether an arrow head should be added to the linking line (`true` or `false`).
+As can be seen in the figure, `#autoseg()` accepts the same inputs as `#ipa()`. Here, inputs are arrays, so each phoneme must be entered individually. This results in more flexibility, as you can add empty spaces, symbols for domain boundaries, etc. The argument `features` works the same way. In this particular case, only one feature is present (in position 2, since we count from zero). That position is aligned with the segment "n": this automatically draws a vertical line linking segment to feature. Indices are key because the argument `links` depends on them. For the spreading to be represented here, `links` is defined as *an array of tuples* `((2,1),)`, hence the commas. Read this as "draw a link from index 2 to index 1". Finally, `spacing` allows you to conveniently set the inter-segmental spacing (lines and links are adjusted accordingly). The argument `arrow` simply asks whether an arrow head should be added to the linking lines (`true` or `false`), and `dash` sets their line style (`"dashed"`, `"dotted"` or `"solid"`). Both apply to every link, but a single link can override them (see @fig-link-styles).
 
 Multiple links are easy to implement. @fig-metaphony shows an example of metaphony in Brazilian Veneto @garcia_guzzo_ijl where two vowels are targeted by the spreading of [+high]. The source of the process is position 6 ("i") and the targets are positions 3 ("e") and 1 ("o"), hence the array `((6,3), (6,1))` in the code. Finally, notice that the argument `gloss` allows for quick annotation.
 
@@ -1417,6 +1418,57 @@ Multiple links are easy to implement. @fig-metaphony shows an example of metapho
         )
       ],
     ) <fig-metaphony>
+  ],
+)
+
+Sometimes links in the same representation need different styles. In @fig-link-styles, the coronal place of /n/ is delinked, while [+son] and [#sym.alpha#smallcaps[point]] spread. The delinked line should be solid and have no arrow, but the two spreading lines should be dashed and have arrows. Instead of a tuple, a link can then be a dictionary: `(from: 0, to: 1, arrow: false, dash: "solid")`. Its `arrow` and `dash` override the global arguments for that link only, and any key it leaves out falls back to them. Tuples and dictionaries can be mixed in the same `links` array, and `from` can be `(pos, sub)` for a branching tone, as in a tuple.
+
+#grid(
+  columns: (1.2fr, 1fr),
+  gutter: 1em,
+  align: (top, top),
+  [
+    #figure(
+      caption: [Code to generate @fig-link-styles],
+      supplement: "Code",
+      kind: "code",
+      ```typst
+      #autoseg(
+          ("@", "n", "#", "k"),
+          features: ("[cor]", "[+son]", "",
+            [[α#smallcaps[point]]]),
+          links: (
+            (from: 0, to: 1, arrow: false,
+              dash: "solid"),
+            (1, 3),
+            (3, 1),
+          ),
+          delinks: ((0, 1),),
+          float: (0,),
+          arrow: true,
+          spacing: 1.3,
+        )
+      ```,
+    )
+  ],
+  [
+    #figure(
+      caption: [Different styles for each link],
+      [#autoseg(
+          ("@", "n", "#", "k"),
+          features: ("[cor]", "[+son]", "", [[α#smallcaps[point]]]),
+          links: (
+            (from: 0, to: 1, arrow: false, dash: "solid"),
+            (1, 3),
+            (3, 1),
+          ),
+          delinks: ((0, 1),),
+          float: (0,),
+          arrow: true,
+          spacing: 1.3,
+        )
+      ],
+    ) <fig-link-styles>
   ],
 )
 
@@ -3550,7 +3602,7 @@ If you use Quarto, it is very easy to use #logo with your `qmd` files. You need 
     ---
 
     ```{=typst}
-    #import "@preview/phonokit:0.8.2": *
+    #import "@preview/phonokit:0.8.3": *
     ```
 
     Now you can use any function you want:
@@ -3562,7 +3614,7 @@ If you use Quarto, it is very easy to use #logo with your `qmd` files. You need 
 
 = How do packages work in Typst? <app-packages>
 
-If you've used R, Python, #LaTeX, etc., you are used to installing packages and then importing them. This vignette has imported #logo, of course, which in turn imports CeTZ @cetz as a dependency. As you start using Typst, you will notice that it works a bit differently, and this may not be self-evident at first. As seen in @sec-installation, there are basically two ways to load and use a package, both of which require the function `#import` inside your `typ` document --- notice that you don't install a package _per se_. The traditional way is to import a package from the official Typst collection/repository, which means adding `#import "@preview/phonokit:0.8.2": *` to your `typ` document if you plan on using #logo (assuming version `0.8.2`). The `@preview` bit indicates that the package comes from Typst's official repository. This is what you should do most of the time. Typst packages are cached once you compile a document with a given package.
+If you've used R, Python, #LaTeX, etc., you are used to installing packages and then importing them. This vignette has imported #logo, of course, which in turn imports CeTZ @cetz as a dependency. As you start using Typst, you will notice that it works a bit differently, and this may not be self-evident at first. As seen in @sec-installation, there are basically two ways to load and use a package, both of which require the function `#import` inside your `typ` document --- notice that you don't install a package _per se_. The traditional way is to import a package from the official Typst collection/repository, which means adding `#import "@preview/phonokit:0.8.3": *` to your `typ` document if you plan on using #logo (assuming version `0.8.3`). The `@preview` bit indicates that the package comes from Typst's official repository. This is what you should do most of the time. Typst packages are cached once you compile a document with a given package.
 
 Another option is to fork, clone or download a package from GitHub and import its `lib.typ` file instead: `#import "PACKAGE_DIRECTORY/lib.typ": *`. There's only one caveat: Typst restricts imports to files within the compilation root and its subdirectories (i.e., you can't load `lib.typ` if the package is in a parent directory or elsewhere in your system). Thus, you may need to use symlinks (this is the same strategy applied to `bib` files if you don't want to have a local copy of your references).
 
@@ -3592,7 +3644,7 @@ Fortunately, it is also easy to automate this process if you want to do it off-l
   kind: "code",
   ```typst
   // Create a file called maxent.typ:
-  #import "@preview/phonokit:0.8.2": *
+  #import "@preview/phonokit:0.8.3": *
   #set page(width: auto, height: auto, margin: 0.5em, fill: none)
   #maxent(
     input: "kraTa",
@@ -3642,7 +3694,7 @@ You could go one step further and use a convenient bash script to take a #logo f
     local tmp=$(mktemp /tmp/phonokit-XXXXXX.typ)
 
     cat > "$tmp" << EOF
-  #import "@preview/phonokit:0.8.2": *
+  #import "@preview/phonokit:0.8.3": *
   #set page(width: auto, height: auto, margin: 0.5em, fill: none)
   $code
   EOF

@@ -46,7 +46,7 @@
 ///
 /// Example:
 /// ```
-/// #import "@preview/phonokit:0.8.2": *
+/// #import "@preview/phonokit:0.8.3": *
 /// #phonokit-init(font: "Libertinus Serif")
 /// ```
 #let phonokit-init = phonokit-init
@@ -820,17 +820,19 @@
 /// Arguments:
 /// - segments (array): Segment strings (use "" for empty timing slots)
 /// - features (array): Feature/tone labels corresponding to segments (use "" for no association)
-/// - links (array): Tuples of (feature-index, segment-index) for association lines (default: ())
+/// - links (array): Association lines, each a (feature-index, segment-index) tuple or a
+///   dictionary `(from:, to:, arrow:, dash:)` whose `arrow` and `dash` override the global
+///   ones for that link only. `from` may be (pos, sub) for a branching tone (default: ())
 /// - delinks (array): Tuples of (feature-index, segment-index) for delinking marks (default: ())
 /// - spacing (float): Horizontal spacing between segments (default: 1.5)
-/// - arrow (bool): Show arrow between representations (for process diagrams) (default: false)
+/// - arrow (bool): Add an arrowhead to every link in `links`, unless a link sets its own (default: false)
 /// - tone (bool): Whether the representation shows tones vs features (default: false)
-/// - highlight (array): Indices of segments to highlight with background color (default: ())
+/// - highlight (array): Indices of tones to circle, or (pos, sub) for one tone of a branch; tones only (default: ())
 /// - float (array): Indices of floating (unassociated) features/tones (default: ())
 /// - multilinks (array): Tuples of (feature-index, (seg1, seg2, ...)) for one-to-many links (default: ())
 /// - baseline (ratio): Vertical alignment of the box (default: 40%)
 /// - gloss (string): Optional gloss text below baseline (default: "")
-/// - dash (string): Line style for dashed association lines (default: "dashed")
+/// - dash (string): Line style of every link in `links`, unless a link sets its own: "dashed", "dotted", "solid" (default: "dashed")
 ///
 /// Returns: Autosegmental representation
 ///
@@ -853,6 +855,14 @@
 ///   features: ("+nasal", "", ""),
 ///   links: ((0, 0),),
 ///   arrow: true,
+/// )
+///
+/// // Per-link style: only this link gets an arrow (the global `arrow` stays false)
+/// #autoseg(
+///   ("n", "k"),
+///   features: ("[cor]", "[dor]"),
+///   links: ((from: 1, to: 0, arrow: true),),
+///   delinks: ((0, 0),),
 /// )
 ///
 /// // Floating tone with highlighting
