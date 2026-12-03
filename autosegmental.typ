@@ -93,7 +93,18 @@
     }
 
     // 4. Draw the spreading links
-    for (src, dest) in links {
+    for link in links {
+      // A link is either a (src, dest) tuple, which uses the global `arrow` and
+      // `dash`, or a dictionary (from:, to:, arrow:, dash:) that overrides them
+      let (src, dest, link-arrow, link-dash) = if type(link) == dictionary {
+        let unknown = link.keys().filter(k => k not in ("from", "to", "arrow", "dash"))
+        assert(unknown.len() == 0, message: "autoseg: unknown key(s) in link: " + unknown.join(", "))
+        assert("from" in link and "to" in link, message: "autoseg: a link dictionary needs `from` and `to`")
+        (link.from, link.to, link.at("arrow", default: arrow), link.at("dash", default: dash))
+      } else {
+        (link.at(0), link.at(1), arrow, dash)
+      }
+
       // Parse src and dest - can be int or (pos, sub) tuple for targeting specific tones
       let parse_index = idx => {
         if type(idx) == array {
@@ -118,15 +129,28 @@
         }
       }
 
+      // A multilinked tone is drawn at the midpoint of its segments, not in its
+      // own column, so a link from it must start there too
+      let src_multilink = multilinks.find(entry => {
+        let tone_spec = entry.at(0)
+        let tone_pos = if type(tone_spec) == array { tone_spec.at(0) } else { tone_spec }
+        tone_pos == src_parsed.pos
+      })
+
       // Both modes: link from feature/tone[src] to segment[dest]
-      let start_anchor = get_anchor(src_parsed, "feat")
+      let start_anchor = if src_multilink != none {
+        let seg_positions = src_multilink.at(1)
+        (((calc.min(..seg_positions) + calc.max(..seg_positions)) / 2) * spacing, feat_y)
+      } else {
+        get_anchor(src_parsed, "feat")
+      }
       let end_anchor = get_anchor(dest_parsed, "seg")
 
       // Draw the association line
-      let link-stroke = if dash == "solid" { (thickness: 0.05em) } else { (dash: dash, thickness: 0.05em) }
+      let link-stroke = if link-dash == "solid" { (thickness: 0.05em) } else { (dash: link-dash, thickness: 0.05em) }
       line(start_anchor, end_anchor, stroke: link-stroke)
 
-      if arrow {
+      if link-arrow {
         // Arrow points from feature/tone toward segment
         line(start_anchor, end_anchor, stroke: (thickness: 0em), mark: (end: "stealth"), fill: black)
       }
