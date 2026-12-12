@@ -2,7 +2,7 @@
 #import "ipa.typ": as-typed, ipa-to-unicode, tone-runs
 #import "_config.typ": phonokit-font
 
-#let _ss-render-label(label) = {
+#let ss-render-label(label) = {
   if type(label) == str {
     ipa-to-unicode(label)
   } else {
@@ -10,7 +10,7 @@
   }
 }
 
-#let _ss-node-id(node) = {
+#let ss-node-id(node) = {
   if "id" in node {
     str(node.id)
   } else if "label" in node and type(node.label) == str {
@@ -20,7 +20,7 @@
   }
 }
 
-#let _ss-node-label(node) = {
+#let ss-node-label(node) = {
   if "label" in node {
     node.label
   } else if "id" in node {
@@ -30,7 +30,7 @@
   }
 }
 
-#let _ss-node-pos(node) = {
+#let ss-node-pos(node) = {
   if "at" in node {
     node.at
   } else if "pos" in node {
@@ -40,7 +40,7 @@
   }
 }
 
-#let _ss-arrow-end(endpoint, nodes) = {
+#let ss-arrow-end(endpoint, nodes) = {
   if type(endpoint) == str {
     let key = str(endpoint)
     let node = nodes.find(n => n.id == key)
@@ -54,7 +54,7 @@
   }
 }
 
-#let _ss-arrow-dict(arrow) = {
+#let ss-arrow-dict(arrow) = {
   if type(arrow) == dictionary {
     arrow
   } else if type(arrow) == array and arrow.len() >= 2 {
@@ -70,7 +70,7 @@
 // default 0.15, and never closer than the node radius, which keeps
 // single-letter labels where they were. An explicit `start-gap`/`end-gap` is
 // that space, without the radius minimum
-#let _ss-gap(end, dir, space: auto) = {
+#let ss-gap(end, dir, space: auto) = {
   if end.half == none { return if space == auto { end.radius } else { space } }
   let (hw, up, down) = end.half
   let (ux, uy) = dir
@@ -96,7 +96,7 @@
 // Fill and highlight shape: the node's circle when the label's ink fits in
 // it, else a pill (rounded rectangle) around the ink, descenders and marks
 // included. Returns (circle: r) or (pill: (left/right, up, down) extents)
-#let _ss-shape(radius, half) = {
+#let ss-shape(radius, half) = {
   if half == none { return (circle: radius) }
   let (hw, up, down) = half
   if calc.sqrt(hw * hw + calc.pow(calc.max(up, down), 2)) + 0.05 <= radius {
@@ -112,7 +112,7 @@
   }
 }
 
-#let _ss-draw-shape(cetz-draw, pos, shape, fill) = {
+#let ss-draw-shape(cetz-draw, pos, shape, fill) = {
   let (circle, rect) = (cetz-draw.circle, cetz-draw.rect)
   if "circle" in shape {
     circle(pos, radius: shape.circle, fill: fill, stroke: none)
@@ -145,9 +145,9 @@
   let scale-factor = scale
   let normalized-nodes = nodes.map(node => {
     assert(type(node) == dictionary, message: "Each sound-shift node must be a dictionary.")
-    let id = _ss-node-id(node)
-    let label = _ss-node-label(node)
-    let pos = _ss-node-pos(node)
+    let id = ss-node-id(node)
+    let label = ss-node-label(node)
+    let pos = ss-node-pos(node)
     let normalized = (
       id: id,
       label: label,
@@ -167,7 +167,7 @@
     fill: node.text-fill,
     top-edge: top,
     bottom-edge: bottom,
-    tone-runs(_ss-render-label(node.label)),
+    tone-runs(ss-render-label(node.label)),
   )
 
   context {
@@ -180,17 +180,17 @@
     let w = measure(label-text(node)).width
     let half = (w / (2 * unit), (ink-up - box-h / 2) / unit, (box-h / 2 + ink-down) / unit)
     let shape = if node.fill != none {
-      _ss-shape(node.radius, half)
+      ss-shape(node.radius, half)
     } else if highlights.any(h => type(h) == str and h == node.id) {
-      _ss-shape(highlight-radius, half)
+      ss-shape(highlight-radius, half)
     } else { none }
     (..node, half: half, shape: shape)
   })
   let all-points = normalized-nodes.map(n => n.at)
   let arrow-points = arrows.map(arrow => {
-    let spec = _ss-arrow-dict(arrow)
-    let from = _ss-arrow-end(spec.from, normalized-nodes)
-    let to = _ss-arrow-end(spec.to, normalized-nodes)
+    let spec = ss-arrow-dict(arrow)
+    let from = ss-arrow-end(spec.from, normalized-nodes)
+    let to = ss-arrow-end(spec.to, normalized-nodes)
     (from.pos, to.pos)
   })
 
@@ -206,20 +206,20 @@
     import cetz.draw: *
 
     for item in highlights {
-      let end = _ss-arrow-end(item, normalized-nodes)
-      _ss-draw-shape(cetz.draw, end.pos, _ss-shape(highlight-radius, end.half), highlight-fill)
+      let end = ss-arrow-end(item, normalized-nodes)
+      ss-draw-shape(cetz.draw, end.pos, ss-shape(highlight-radius, end.half), highlight-fill)
     }
 
     for node in normalized-nodes {
       if node.fill != none {
-        _ss-draw-shape(cetz.draw, node.at, _ss-shape(node.radius, node.half), node.fill)
+        ss-draw-shape(cetz.draw, node.at, ss-shape(node.radius, node.half), node.fill)
       }
     }
 
     for arrow in arrows {
-      let spec = _ss-arrow-dict(arrow)
-      let from-end = _ss-arrow-end(spec.from, normalized-nodes)
-      let to-end = _ss-arrow-end(spec.to, normalized-nodes)
+      let spec = ss-arrow-dict(arrow)
+      let from-end = ss-arrow-end(spec.from, normalized-nodes)
+      let to-end = ss-arrow-end(spec.to, normalized-nodes)
       let from-pos = from-end.pos
       let to-pos = to-end.pos
       let dx = to-pos.at(0) - from-pos.at(0)
@@ -256,8 +256,8 @@
         (ux, uy)
       }
       // Stop short of each label, whatever its width
-      let start-gap = _ss-gap(from-end, start-tangent, space: spec.at("start-gap", default: auto))
-      let end-gap = _ss-gap(to-end, end-tangent.map(c => -c), space: spec.at("end-gap", default: auto))
+      let start-gap = ss-gap(from-end, start-tangent, space: spec.at("start-gap", default: auto))
+      let end-gap = ss-gap(to-end, end-tangent.map(c => -c), space: spec.at("end-gap", default: auto))
       let drawn-from = (
         from-pos.at(0) + start-tangent.at(0) * start-gap,
         from-pos.at(1) + start-tangent.at(1) * start-gap,

@@ -60,7 +60,7 @@
   "ɚ": (f1: 474, f2: 1379),
 )
 
-#let _unique(items) = {
+#let unique-items(items) = {
   let seen = ()
   for item in items {
     if item not in seen {
@@ -70,7 +70,7 @@
   seen
 }
 
-#let _index-of(items, target) = {
+#let index-of(items, target) = {
   for (idx, item) in items.enumerate() {
     if item == target {
       return idx
@@ -79,7 +79,7 @@
   none
 }
 
-#let _normalize-vowel-string(vowels) = {
+#let normalize-vowel-string(vowels) = {
   let cleaned = vowels
   if cleaned in language-vowels {
     return language-vowels.at(cleaned).clusters()
@@ -119,32 +119,32 @@
   }
 }
 
-#let _next-rand(state) = calc.rem(state * 48271 + 1, 2147483647)
+#let next-rand(state) = calc.rem(state * 48271 + 1, 2147483647)
 
-#let _rand-unit(state) = {
-  let next = _next-rand(state)
+#let rand-unit(state) = {
+  let next = next-rand(state)
   (next, calc.abs(float(next)) / 2147483646.0)
 }
 
-#let _rand-symmetric(state, spread) = {
+#let rand-symmetric(state, spread) = {
   let state-0 = state
   let acc = 0.0
   for _ in range(6) {
-    let sample = _rand-unit(state-0)
+    let sample = rand-unit(state-0)
     state-0 = sample.at(0)
     acc += sample.at(1)
   }
   (state-0, (acc - 3.0) * spread)
 }
 
-#let _token-cloud(vowels, preset-map, n, sd, sd2, seed) = {
+#let token-cloud(vowels, preset-map, n, sd, sd2, seed) = {
   let tokens = ()
   let state = calc.max(seed, 1)
   for (index, vowel) in vowels.enumerate() {
     let mean = preset-map.at(vowel)
     for token-index in range(n) {
-      let jitter-f1 = _rand-symmetric(state + index * 101 + token-index * 17, sd)
-      let jitter-f2 = _rand-symmetric(jitter-f1.at(0) + 29, sd2)
+      let jitter-f1 = rand-symmetric(state + index * 101 + token-index * 17, sd)
+      let jitter-f2 = rand-symmetric(jitter-f1.at(0) + 29, sd2)
       state = jitter-f2.at(0)
       tokens.push((
         vowel: vowel,
@@ -156,7 +156,7 @@
   tokens
 }
 
-#let _centroid-pairs(vowels, preset-map) = {
+#let centroid-pairs(vowels, preset-map) = {
   vowels.map(vowel => {
     let mean = preset-map.at(vowel)
     (
@@ -167,16 +167,16 @@
   })
 }
 
-#let _mean(values) = values.sum() / values.len()
+#let mean-of(values) = values.sum() / values.len()
 
-#let _sd(values) = {
+#let sd-of(values) = {
   if values.len() <= 1 { return 0.0 }
-  let mean = _mean(values)
+  let mean = mean-of(values)
   let variance = values.map(value => calc.pow(value - mean, 2)).sum() / (values.len() - 1)
   calc.sqrt(variance)
 }
 
-#let _csv-tokens(source) = {
+#let csv-tokens(source) = {
   if type(source) != array {
     return (error: [*Error:* `source` must be tabular data from `csv(..., row-type: dictionary)`], tokens: ())
   }
@@ -204,9 +204,9 @@
       return (error: [*Error:* CSV source must contain columns `"vowel"`, `"f1"`, and `"f2"`], tokens: ())
     }
     let headers = first.map(value => str(value))
-    let vowel-idx = _index-of(headers, "vowel")
-    let f1-idx = _index-of(headers, "f1")
-    let f2-idx = _index-of(headers, "f2")
+    let vowel-idx = index-of(headers, "vowel")
+    let f1-idx = index-of(headers, "f1")
+    let f2-idx = index-of(headers, "f2")
     if vowel-idx == none or f1-idx == none or f2-idx == none {
       return (error: [*Error:* CSV source must contain columns `"vowel"`, `"f1"`, and `"f2"`], tokens: ())
     }
@@ -225,30 +225,30 @@
   (error: none, tokens: tokens)
 }
 
-#let _centroids-from-tokens(tokens) = {
-  let vowels = _unique(tokens.map(token => token.vowel))
+#let centroids-from-tokens(tokens) = {
+  let vowels = unique-items(tokens.map(token => token.vowel))
   vowels.map(vowel => {
     let subset = tokens.filter(token => token.vowel == vowel)
     (
       vowel: vowel,
-      f1: _mean(subset.map(token => token.f1)),
-      f2: _mean(subset.map(token => token.f2)),
-      sd-f1: _sd(subset.map(token => token.f1)),
-      sd-f2: _sd(subset.map(token => token.f2)),
+      f1: mean-of(subset.map(token => token.f1)),
+      f2: mean-of(subset.map(token => token.f2)),
+      sd-f1: sd-of(subset.map(token => token.f1)),
+      sd-f2: sd-of(subset.map(token => token.f2)),
     )
   })
 }
 
-#let _warn(body) = text(fill: red.darken(20%), weight: "bold")[⚠ #body]
+#let warn-text(body) = text(fill: red.darken(20%), weight: "bold")[⚠ #body]
 
-#let _nice-tick-step(span, target: 6) = {
+#let nice-tick-step(span, target: 6) = {
   let rough = span / target
   if rough <= 50 { 50 } else if rough <= 100 { 100 } else if rough <= 200 { 200 } else if rough <= 250 { 250 } else if (
     rough <= 500
   ) { 500 } else { 1000 }
 }
 
-#let _make-ticks(minimum, maximum, step) = {
+#let make-ticks(minimum, maximum, step) = {
   let start = int(calc.ceil(minimum / step) * step)
   let stop = int(calc.floor(maximum / step) * step)
   let ticks = ()
@@ -319,7 +319,7 @@
 /// ```
 /// #formants("i ɪ e ɛ æ a ə ɔ o ʊ u", sd: 80)
 /// ```
-#let _formants_impl(
+#let formants-impl(
   vowels: none,
   source: none,
   sd: 60,
@@ -353,12 +353,12 @@
   let unknown = ()
 
   if source != none {
-    let parsed = _csv-tokens(source)
+    let parsed = csv-tokens(source)
     if parsed.error != none {
       return parsed.error
     }
     tokens = parsed.tokens
-    centroids = _centroids-from-tokens(tokens)
+    centroids = centroids-from-tokens(tokens)
     if tokens.len() == 0 {
       return [*Error:* `source` is empty]
     }
@@ -368,16 +368,16 @@
     } else {
       phonetic-vowel-presets
     }
-    let requested = _normalize-vowel-string(vowels)
+    let requested = normalize-vowel-string(vowels)
     let known = requested.filter(vowel => vowel in preset-map)
-    unknown = _unique(requested.filter(vowel => vowel not in preset-map))
+    unknown = unique-items(requested.filter(vowel => vowel not in preset-map))
 
     if known.len() == 0 {
-      return _warn([No supported vowels found in input: "#vowels".])
+      return warn-text([No supported vowels found in input: "#vowels".])
     }
 
-    tokens = _token-cloud(known, preset-map, n, sd, spread2, seed)
-    centroids = _centroid-pairs(known, preset-map).map(ct => (..ct, sd-f1: sd, sd-f2: spread2))
+    tokens = token-cloud(known, preset-map, n, sd, spread2, seed)
+    centroids = centroid-pairs(known, preset-map).map(ct => (..ct, sd-f1: sd, sd-f2: spread2))
   }
 
   let f1-values = tokens.map(t => t.f1) + centroids.map(t => t.f1)
@@ -396,11 +396,11 @@
   let f1-max = calc.max(..f1-values) + pad-f1
   let f2-min = calc.min(..f2-values) - pad-f2
   let f2-max = calc.max(..f2-values) + pad-f2
-  let x-step = _nice-tick-step(f2-max - f2-min)
-  let y-step = _nice-tick-step(f1-max - f1-min)
-  let x-ticks = _make-ticks(f2-min, f2-max, x-step)
-  let y-ticks = _make-ticks(f1-min, f1-max, y-step)
-  let groups = _unique(tokens.map(token => token.vowel)).map(vowel => (
+  let x-step = nice-tick-step(f2-max - f2-min)
+  let y-step = nice-tick-step(f1-max - f1-min)
+  let x-ticks = make-ticks(f2-min, f2-max, x-step)
+  let y-ticks = make-ticks(f1-min, f1-max, y-step)
+  let groups = unique-items(tokens.map(token => token.vowel)).map(vowel => (
     vowel,
     tokens.filter(token => token.vowel == vowel),
   ))
@@ -424,7 +424,7 @@
 
   [
     #if unknown.len() > 0 {
-      _warn([Skipped unsupported vowel(s): #unknown.join(", ").])
+      warn-text([Skipped unsupported vowel(s): #unknown.join(", ").])
       v(0.5em)
     }
     #context {
@@ -572,7 +572,7 @@
   let named = args.named()
   let vowels = if "vowels" in named { named.at("vowels") } else { pos.at(0, default: none) }
 
-  _formants_impl(
+  formants-impl(
     vowels: vowels,
     source: named.at("source", default: none),
     sd: named.at("sd", default: 60),
@@ -602,7 +602,7 @@
   )
 }
 
-#let _vot-label(value, abbreviation) = {
+#let vot-label-content(value, abbreviation) = {
   let shown = if calc.abs(value) == calc.round(calc.abs(value)) {
     str(int(value))
   } else {
@@ -611,7 +611,7 @@
   [#abbreviation: #shown ms]
 }
 
-#let _vot-ui-labels = (
+#let vot-ui-labels = (
   "en": (
     closure: [closure],
     release: [release],
@@ -641,7 +641,7 @@
   ),
 )
 
-#let _vot-label-or-default(label, default) = {
+#let vot-label-or-default(label, default) = {
   if label == auto {
     default
   } else {
@@ -681,7 +681,7 @@
   if ui-locale == none {
     return ui-lang-error(ui-lang)
   }
-  let ui-labels = _vot-ui-labels.at(ui-locale)
+  let ui-labels = vot-ui-labels.at(ui-locale)
 
   let vot-ms = float(vot)
   let closure-ms = calc.max(float(closure), 0.0)
@@ -695,12 +695,12 @@
   let width = calc.max(4.5, time-span * 0.045)
   let tx = t => (t - left-time) / time-span * width
   let show-label = if label == auto { true } else { label }
-  let closure-text = _vot-label-or-default(closure-label, ui-labels.closure)
-  let release-text = _vot-label-or-default(release-label, ui-labels.release)
-  let voicing-text = _vot-label-or-default(voicing-label, ui-labels.voicing-onset)
-  let vowel-text = _vot-label-or-default(vowel-label, ui-labels.vowel)
-  let vot-text = _vot-label-or-default(vot-label, _vot-label(vot-ms, ui-labels.vot-abbr))
-  let interval-text = _vot-label-or-default(interval-label, ui-labels.aspiration)
+  let closure-text = vot-label-or-default(closure-label, ui-labels.closure)
+  let release-text = vot-label-or-default(release-label, ui-labels.release)
+  let voicing-text = vot-label-or-default(voicing-label, ui-labels.voicing-onset)
+  let vowel-text = vot-label-or-default(vowel-label, ui-labels.vowel)
+  let vot-text = vot-label-or-default(vot-label, vot-label-content(vot-ms, ui-labels.vot-abbr))
+  let interval-text = vot-label-or-default(interval-label, ui-labels.aspiration)
   let region-y1 = 0.1
   let region-y2 = 0.85
   let bracket-y = -0.86

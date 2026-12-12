@@ -10,21 +10,21 @@
 // ── Layout constants ────────────────────────────────────────────────────────
 // Two gap sizes: tight for all-leaf sibling groups (e.g. spread/constricted),
 // normal for mixed groups that contain internal nodes (e.g. voice/C-place).
-#let _leaf-h-gap = 0.45  // gap between siblings when every sibling is a leaf
-#let _h-gap = 0.18  // gap between siblings in mixed groups
-#let _root-h-gap = 0.60  // gap between root's direct children (laryngeal / nasal / oral cavity)
-#let _leaf-w = 0.55  // minimum width of a leaf node (canvas units)
-#let _v-gap = 0.90  // vertical gap between levels (internal nodes)
-#let _mixed-leaf-vg = 0.65  // vertical gap for leaf children that have non-leaf siblings
-#let _mixed-nonleaf-vg = 1.25  // vertical gap for non-leaf in a mixed group (e.g. C-place under oral cavity)
-#let _stagger-dy = 0.38  // extra downward step per sibling in an all-leaf group
-#let _ml-stagger-dy = 0.70  // step for 2nd+ leading leaves before a non-leaf (e.g. [cont] before C-place)
-#let _nonleaf-stagger-dy = 0.38  // extra downward step per sibling in an all-non-leaf group
+#let leaf-h-gap = 0.45  // gap between siblings when every sibling is a leaf
+#let h-gap = 0.18  // gap between siblings in mixed groups
+#let root-h-gap = 0.60  // gap between root's direct children (laryngeal / nasal / oral cavity)
+#let leaf-w = 0.55  // minimum width of a leaf node (canvas units)
+#let v-gap = 0.90  // vertical gap between levels (internal nodes)
+#let mixed-leaf-vg = 0.65  // vertical gap for leaf children that have non-leaf siblings
+#let mixed-nonleaf-vg = 1.25  // vertical gap for non-leaf in a mixed group (e.g. C-place under oral cavity)
+#let stagger-dy = 0.38  // extra downward step per sibling in an all-leaf group
+#let ml-stagger-dy = 0.70  // step for 2nd+ leading leaves before a non-leaf (e.g. [cont] before C-place)
+#let nonleaf-stagger-dy = 0.38  // extra downward step per sibling in an all-non-leaf group
 // ── Label abbreviations ──────────────────────────────────────────────────────
 // Maps bare argument names → short display/anchor forms.
 // Split a label into (sign, bare-base).  "+anterior" → ("+", "anterior").
 // "−" is U+2212 (3 UTF-8 bytes); check with starts-with, slice by byte length.
-#let _sign-base(lbl) = {
+#let sign-base(lbl) = {
   if lbl.starts-with("+") { ("+", lbl.slice(1)) } else if lbl.starts-with("−") { ("−", lbl.slice("−".len())) } else {
     ("", lbl)
   }
@@ -32,25 +32,25 @@
 
 // Display form: preserve sign, abbreviate bare base.
 // "+anterior" → "+ant",  "−voice" → "−voice",  "coronal" → "cor"
-#let _display(lbl, ui-lang: "en") = {
-  let (sign, base) = _sign-base(lbl)
+#let display-label(lbl, ui-lang: "en") = {
+  let (sign, base) = sign-base(lbl)
   sign + ui-geom-label(base, ui-lang)
 }
 
 // Normalize a place-feature string from an array argument.
 // Converts ASCII "-" prefix → "−" (U+2212) to match the sign convention.
 // e.g. "-back" → "−back", "+high" → "+high", "round" → "round"
-#let _norm-feat(f) = if f.starts-with("-") { "−" + f.slice(1) } else { f }
+#let norm-feat(f) = if f.starts-with("-") { "−" + f.slice(1) } else { f }
 
 // ── Node constructors ───────────────────────────────────────────────────────
-#let _n(lbl, kind, ch) = (label: lbl, kind: kind, children: ch)
-#let _feat(lbl, ch: ()) = _n(lbl, "feature", ch)
-#let _class(lbl, ch) = _n(lbl, "class", ch)
+#let make-node(lbl, kind, ch) = (label: lbl, kind: kind, children: ch)
+#let feature-node(lbl, ch: ()) = make-node(lbl, "feature", ch)
+#let class-node(lbl, ch) = make-node(lbl, "class", ch)
 
 // ── All-leaf predicate ──────────────────────────────────────────────────────
 // True when every child of `node` is a terminal leaf (no grandchildren).
-// These groups use _leaf-h-gap for tighter packing.
-#let _all-leaves(node) = {
+// These groups use leaf-h-gap for tighter packing.
+#let all-leaves(node) = {
   node.children.len() > 0 and node.children.all(c => c.children.len() == 0)
 }
 
@@ -58,25 +58,25 @@
 // True when every child of `node` is an internal node (has its own children).
 // e.g. vocalic → [V-place, aperture]. These groups stagger vertically to
 // avoid horizontal label collisions between wide class-node names.
-#let _all-nonleaves(node) = {
+#let all-nonleaves(node) = {
   node.children.len() > 0 and node.children.all(c => c.children.len() > 0)
 }
 
 // ── Recursive subtree width ─────────────────────────────────────────────────
-#let _tree-w(node) = {
-  if node.children.len() == 0 { return _leaf-w }
-  let gap = if _all-leaves(node) { _leaf-h-gap } else if node.kind == "root" { _root-h-gap } else { _h-gap }
-  let cw = node.children.map(c => _tree-w(c))
-  calc.max(cw.sum() + (node.children.len() - 1) * gap, _leaf-w)
+#let tree-w(node) = {
+  if node.children.len() == 0 { return leaf-w }
+  let gap = if all-leaves(node) { leaf-h-gap } else if node.kind == "root" { root-h-gap } else { h-gap }
+  let cw = node.children.map(c => tree-w(c))
+  calc.max(cw.sum() + (node.children.len() - 1) * gap, leaf-w)
 }
 
 // ── Recursive layout → flat list of positioned entries ──────────────────────
 // Returns array of (label, kind, feats, x, y, par) dictionaries.
-#let _layout(node, x0, y, par) = {
-  let w = _tree-w(node)
+#let layout-node(node, x0, y, par) = {
+  let w = tree-w(node)
   let my-x = x0 + w / 2
   let me = ((label: node.label, kind: node.kind, feats: node.at("features", default: ()), x: my-x, y: y, par: par),)
-  let gap = if _all-leaves(node) { _leaf-h-gap } else if node.kind == "root" { _root-h-gap } else { _h-gap }
+  let gap = if all-leaves(node) { leaf-h-gap } else if node.kind == "root" { root-h-gap } else { h-gap }
   // Count consecutive leading leaves (leaves before the first non-leaf child).
   let n-leading = {
     let count = 0
@@ -88,7 +88,7 @@
   let cx = x0
   let out = me
   for (i, child) in node.children.enumerate() {
-    let cw = _tree-w(child)
+    let cw = tree-w(child)
     let all-prev-leaves = node.children.slice(0, i).all(c => c.children.len() == 0)
     // Leaf children are staggered vertically by their rank among leaf siblings.
     // Non-leaf children (e.g. C-place) always stay at the standard level.
@@ -96,34 +96,34 @@
       let leaf-rank = node.children.slice(0, i).filter(c => c.children.len() == 0).len()
       // "Leading" leaves: all siblings before this one are also leaves.
       //   • n-leading == 1: single leaf before a non-leaf (e.g. [nasal] before oral
-      //     cavity) — use _mixed-leaf-vg for vertical position.
+      //     cavity) — use mixed-leaf-vg for vertical position.
       //   • n-leading >= 2: multiple leaves (e.g. voice/continuant before C-place) —
-      //     use _mixed-leaf-vg so the stagger distributes them around the non-leaf level.
+      //     use mixed-leaf-vg so the stagger distributes them around the non-leaf level.
       // "Sandwiched" leaves: a non-leaf precedes this leaf → push below non-leaf level.
-      let base = if _all-leaves(node) { _v-gap } else if all-prev-leaves { _mixed-leaf-vg } else {
-        _v-gap + _stagger-dy * 0.3
+      let base = if all-leaves(node) { v-gap } else if all-prev-leaves { mixed-leaf-vg } else {
+        v-gap + stagger-dy * 0.3
       }
-      let step = if all-prev-leaves and not _all-leaves(node) { _ml-stagger-dy } else { _stagger-dy }
+      let step = if all-prev-leaves and not all-leaves(node) { ml-stagger-dy } else { stagger-dy }
       y - base - leaf-rank * step
     } else {
       // Non-leaf child: stagger vertically when all siblings are also non-leaves
       // AND the parent is not the root node.  Root's direct children (laryngeal,
       // oral cavity) must stay at the same tier by convention.  Deeper all-non-leaf
       // groups (e.g. V-place + aperture under vocalic) do get staggered.
-      if _all-nonleaves(node) and node.kind != "root" {
-        y - _v-gap - i * _nonleaf-stagger-dy
-      } else if not _all-leaves(node) and not _all-nonleaves(node) {
-        y - _mixed-nonleaf-vg // mixed group: non-leaf drops further (e.g. C-place)
+      if all-nonleaves(node) and node.kind != "root" {
+        y - v-gap - i * nonleaf-stagger-dy
+      } else if not all-leaves(node) and not all-nonleaves(node) {
+        y - mixed-nonleaf-vg // mixed group: non-leaf drops further (e.g. C-place)
       } else {
-        y - _v-gap
+        y - v-gap
       }
     }
     // Single leading leaf: shift further left so the line from the parent is
     // more diagonal rather than nearly vertical next to the root label.
     let cx-adj = if (
-      child.children.len() == 0 and all-prev-leaves and not _all-leaves(node) and n-leading == 1
+      child.children.len() == 0 and all-prev-leaves and not all-leaves(node) and n-leading == 1
     ) { -0.40 } else { 0 }
-    out = out + _layout(child, cx + cx-adj, child-y, (my-x, y))
+    out = out + layout-node(child, cx + cx-adj, child-y, (my-x, y))
     cx = cx + cw + gap
   }
   out
@@ -133,7 +133,7 @@
 // Pre-built spec dicts for common segments. Used by the `ph` parameter in
 // geom() and as a `ph` key in geom-group spec dicts, e.g. (ph: "a").
 // Height is encoded by aperture (no features = high), front/back by V-place.
-#let _presets = (
+#let geom-presets = (
   // NOTE: The most common vowels:
   "i": (
     root: ("+son", "+approx", "+vocoid"),
@@ -526,13 +526,13 @@
 )
 
 // ── Segment presets (Sagey 1986) ─────────────────────────────────────────────
-// Vowels only — consonants fall back to _presets in both models. The only
+// Vowels only — consonants fall back to geom-presets in both models. The only
 // consonant difference between models is where [lateral] attaches, which
-// _build-tree handles from the `model` key (oral cavity vs. [coronal]).
+// build-tree handles from the `model` key (oral cavity vs. [coronal]).
 // Height/backness encoded as dorsal sub-features; roundness as labial: ("round",).
 // No aperture node. Note: [e]/[ɛ] and [o]/[ɔ] share the same basic features
 // in Sagey (ATR/tense distinguishes them, which is not modelled here).
-#let _presets-sagey = (
+#let presets-sagey = (
   "i": (
     root: ("+son", "+approx", "+vocoid"),
     vocalic: true,
@@ -718,7 +718,7 @@
 // ── Build tree from spec dict ────────────────────────────────────────────────
 // Accepts a dict with the same keys as geom() (all optional, same defaults).
 // Returns (tree: root-node-dict, is-vocoid: bool).
-#let _build-tree(spec) = {
+#let build-tree(spec) = {
   let root = spec.at("root", default: ())
   let laryngeal = spec.at("laryngeal", default: false)
   let nasal = spec.at("nasal", default: false)
@@ -782,13 +782,13 @@
   } else { none }
 
   // [continuant] labels — accepts a single value or an array of up to 2 (affricates).
-  let _cont-lbl(v) = if v == true { "continuant" } else if v == "+" { "+continuant" } else if v == "-" {
+  let cont-lbl(v) = if v == true { "continuant" } else if v == "+" { "+continuant" } else if v == "-" {
     "−continuant"
   } else { none }
   let continuant-lbls = if type(continuant) == array {
-    continuant.slice(0, calc.min(continuant.len(), 2)).map(_cont-lbl).filter(l => l != none)
+    continuant.slice(0, calc.min(continuant.len(), 2)).map(cont-lbl).filter(l => l != none)
   } else {
-    let l = _cont-lbl(continuant)
+    let l = cont-lbl(continuant)
     if l != none { (l,) } else { () }
   }
 
@@ -804,8 +804,8 @@
 
   // [coronal] subtree — used when coronal is bool (existing anterior/distributed params)
   let cor-ch-default = ()
-  if ant-lbl != none { cor-ch-default = cor-ch-default + (_feat(ant-lbl),) }
-  if distributed { cor-ch-default = cor-ch-default + (_feat("distributed"),) }
+  if ant-lbl != none { cor-ch-default = cor-ch-default + (feature-node(ant-lbl),) }
+  if distributed { cor-ch-default = cor-ch-default + (feature-node("distributed"),) }
 
   // Place features (shared by consonant and vocoid branches).
   // Each of labial/coronal/dorsal/radical may be:
@@ -816,19 +816,19 @@
   //             Array mode for coronal replaces the anterior/distributed params.
   let place-ch = ()
   if labial != false {
-    let ch = if type(labial) == array { labial.map(f => _feat(_norm-feat(f))) } else { () }
-    place-ch = place-ch + (_feat("labial", ch: ch),)
+    let ch = if type(labial) == array { labial.map(f => feature-node(norm-feat(f))) } else { () }
+    place-ch = place-ch + (feature-node("labial", ch: ch),)
   }
   if coronal != false {
-    let ch = if type(coronal) == array { coronal.map(f => _feat(_norm-feat(f))) } else { cor-ch-default }
+    let ch = if type(coronal) == array { coronal.map(f => feature-node(norm-feat(f))) } else { cor-ch-default }
     // Sagey model: [lateral] is a dependent of [coronal].
-    if lateral-cor { ch = ch + (_feat(lateral-lbl),) }
-    place-ch = place-ch + (_feat("coronal", ch: ch),)
+    if lateral-cor { ch = ch + (feature-node(lateral-lbl),) }
+    place-ch = place-ch + (feature-node("coronal", ch: ch),)
   }
-  if radical != false { place-ch = place-ch + (_feat("radical"),) }
+  if radical != false { place-ch = place-ch + (feature-node("radical"),) }
   if dorsal != false {
-    let ch = if type(dorsal) == array { dorsal.map(f => _feat(_norm-feat(f))) } else { () }
-    place-ch = place-ch + (_feat("dorsal", ch: ch),)
+    let ch = if type(dorsal) == array { dorsal.map(f => feature-node(norm-feat(f))) } else { () }
+    place-ch = place-ch + (feature-node("dorsal", ch: ch),)
   }
 
   // [tense] label
@@ -838,9 +838,9 @@
 
   // Vocoid branch
   let voc-ch = ()
-  if tense-lbl != none { voc-ch = voc-ch + (_feat(tense-lbl),) }
+  if tense-lbl != none { voc-ch = voc-ch + (feature-node(tense-lbl),) }
   if vplace {
-    voc-ch = voc-ch + (_class("V-place", place-ch),)
+    voc-ch = voc-ch + (class-node("V-place", place-ch),)
   }
   if aperture-active {
     let ap-ch = if type(aperture) == array {
@@ -850,36 +850,36 @@
         let lbl = if v == true { names.at(i) } else if v == "+" { "+" + names.at(i) } else if v == "-" {
           "−" + names.at(i)
         } else { none }
-        if lbl != none { result = result + (_feat(lbl),) }
+        if lbl != none { result = result + (feature-node(lbl),) }
       }
       result
     } else { () }
-    voc-ch = voc-ch + (_class("aperture", ap-ch),)
+    voc-ch = voc-ch + (class-node("aperture", ap-ch),)
   }
 
   // C-place children
-  let cplace-ch = if vocalic { (_class("vocalic", voc-ch),) } else { place-ch }
+  let cplace-ch = if vocalic { (class-node("vocalic", voc-ch),) } else { place-ch }
 
   // Auto-inference: != false covers true, "+", "-"
   let show-oc = continuant-lbls.len() > 0 or show-cplace or lateral-oc
 
   // Oral cavity children. C&H model: [lateral] is a manner feature here,
   // sitting alongside [continuant] and before C-place.
-  let oc-ch = continuant-lbls.map(_feat)
-  if lateral-oc { oc-ch = oc-ch + (_feat(lateral-lbl),) }
-  if show-cplace { oc-ch = oc-ch + (_class("C-place", cplace-ch),) }
+  let oc-ch = continuant-lbls.map(feature-node)
+  if lateral-oc { oc-ch = oc-ch + (feature-node(lateral-lbl),) }
+  if show-cplace { oc-ch = oc-ch + (class-node("C-place", cplace-ch),) }
 
   // Laryngeal children — [voice] is under laryngeal (Clements & Hume 1995)
   let laryng-ch = ()
-  if voice-lbl != none { laryng-ch = laryng-ch + (_feat(voice-lbl),) }
-  if spread { laryng-ch = laryng-ch + (_feat("spread"),) }
-  if constricted { laryng-ch = laryng-ch + (_feat("constricted"),) }
+  if voice-lbl != none { laryng-ch = laryng-ch + (feature-node(voice-lbl),) }
+  if spread { laryng-ch = laryng-ch + (feature-node("spread"),) }
+  if constricted { laryng-ch = laryng-ch + (feature-node("constricted"),) }
 
   // Root children
   let root-ch = ()
-  if laryngeal { root-ch = root-ch + (_class("laryngeal", laryng-ch),) }
-  if nasal-lbl != none { root-ch = root-ch + (_feat(nasal-lbl),) }
-  if show-oc { root-ch = root-ch + (_class("oral cavity", oc-ch),) }
+  if laryngeal { root-ch = root-ch + (class-node("laryngeal", laryng-ch),) }
+  if nasal-lbl != none { root-ch = root-ch + (feature-node(nasal-lbl),) }
+  if show-oc { root-ch = root-ch + (class-node("oral cavity", oc-ch),) }
 
   (
     tree: (label: "root", kind: "root", features: root-feats, children: root-ch),
@@ -897,14 +897,14 @@
 //
 // Subtrees identified via a single forward pass (pre-order). par coords are
 // exact copies of the parent's (x,y), so array.contains() is exact.
-#let _apply-vocoid-nudge(nodes, is-vocoid) = {
+#let apply-vocoid-nudge(nodes, is-vocoid) = {
   if not is-vocoid { return nodes }
 
   let oc-shift = -2.00 // move oral-cavity subtree left
   let lar-shift = +1.10 // move laryngeal subtree right
 
   // Build a subtree membership set from a named root label.
-  let _build-sub(root-label) = {
+  let build-sub(root-label) = {
     let sub = ()
     let rn = nodes.find(e => e.label == root-label)
     if rn != none {
@@ -924,10 +924,10 @@
   // Only spread V-place/aperture when BOTH are present under vocalic;
   // if only one is present it is the sole child and should stay centred.
 
-  let oc-sub = _build-sub("oral cavity")
-  let lar-sub = _build-sub("laryngeal")
-  let vplace-sub = _build-sub("V-place")
-  let apt-sub = _build-sub("aperture")
+  let oc-sub = build-sub("oral cavity")
+  let lar-sub = build-sub("laryngeal")
+  let vplace-sub = build-sub("V-place")
+  let apt-sub = build-sub("aperture")
 
   // Only apply root-level shifts when the root has multiple children.
   let has-laryngeal = nodes.any(e => e.label == "laryngeal")
@@ -946,7 +946,7 @@
   let effective-ap-extra = if vplace-sub.len() > 0 and apt-sub.len() > 0 { ap-extra } else { 0 }
 
   // Total x displacement for a given (x,y) position — sum of all applicable shifts.
-  let _dx-for(pos) = {
+  let dx-for(pos) = {
     let d = 0.0
     if oc-sub.contains(pos) { d = d + effective-oc-shift }
     if vplace-sub.contains(pos) { d = d + effective-vp-extra }
@@ -956,9 +956,9 @@
   }
 
   nodes.map(e => {
-    let base-x = e.x + _dx-for((e.x, e.y))
+    let base-x = e.x + dx-for((e.x, e.y))
     let new-par = if e.par == none { none } else {
-      let pd = _dx-for(e.par)
+      let pd = dx-for(e.par)
       if pd != 0 { (e.par.at(0) + pd, e.par.at(1)) } else { e.par }
     }
 
@@ -973,7 +973,7 @@
     } else if e.label == "dorsal" {
       if has-cor {
         // [cor] is in the middle: pull [dor] left toward it and lift above open1.
-        (..e, x: base-x - 0.15, y: e.y + _stagger-dy, par: new-par)
+        (..e, x: base-x - 0.15, y: e.y + stagger-dy, par: new-par)
       } else {
         // No [cor]: stay at natural position (sole feature, or alongside [lab] only).
         (..e, x: base-x, par: new-par)
@@ -991,8 +991,8 @@
 // ── Node name for CeTZ anchor ────────────────────────────────────────────────
 // Based on the argument name: sign stripped, spaces→hyphens, NO abbreviation.
 // "+anterior" → "anterior1",  "oral cavity" → "oral-cavity2",  "−voice" → "voice1"
-#let _node-name(label, tidx) = {
-  let (_, base) = _sign-base(lower(label))
+#let node-name(label, tidx) = {
+  let (_, base) = sign-base(lower(label))
   base.replace(" ", "-") + str(tidx)
 }
 
@@ -1000,11 +1000,11 @@
 // `position` is an array of (key, dx, dy) triples. `key` is:
 //   - geom():       bare argument name,          e.g. "continuant", "oral-cavity"
 //   - geom-group(): argument name + tree index,  e.g. "continuant1", "oral-cavity2"
-// `use-tidx`: when true, match key against _node-name(label, tidx);
+// `use-tidx`: when true, match key against node-name(label, tidx);
 //             when false, match against bare base label (spaces→hyphens, no index).
 // Moving a node also patches every node whose stored parent coords match the
 // original position, so tree lines stay connected.
-#let _apply-positions(nodes, position, use-tidx) = {
+#let apply-positions(nodes, position, use-tidx) = {
   // Auto-wrap a single flat (key, dx, dy) triple
   let position = if position.len() > 0 and type(position.at(0)) == str {
     (position,)
@@ -1019,9 +1019,9 @@
 
   // Resolve key for a node entry
   let node-key(e) = if use-tidx {
-    _node-name(e.label, e.tidx)
+    node-name(e.label, e.tidx)
   } else {
-    let (_, base) = _sign-base(lower(e.label))
+    let (_, base) = sign-base(lower(e.label))
     base.replace(" ", "-")
   }
 
@@ -1055,9 +1055,9 @@
 
 // ── Segment label normalisation ──────────────────────────────────────────────
 // Strings are passed through ipa-to-unicode (TIPA conventions); content is used as-is.
-// Strip phonemic/phonetic delimiters from a ph key so it can be looked up in _presets.
+// Strip phonemic/phonetic delimiters from a ph key so it can be looked up in geom-presets.
 // "/a/" → "a",  "[a]" → "a",  "a" → "a"
-#let _ph-bare(s) = if type(s) != str { s } else if s.starts-with("/") and s.ends-with("/") and s.len() > 2 {
+#let ph-bare(s) = if type(s) != str { s } else if s.starts-with("/") and s.ends-with("/") and s.len() > 2 {
   s.slice(1, -1)
 } else if s.starts-with("[") and s.ends-with("]") and s.len() > 2 { s.slice(1, -1) } else { s }
 
@@ -1066,7 +1066,7 @@
 //   "[a]"  → [ipa("a")]   (phonetic)
 //   "a"    → ipa("a")     (bare)
 //   content → passed through unchanged
-#let _seg(s) = if type(s) != str { s } else if s.starts-with("/") and s.ends-with("/") and s.len() > 2 {
+#let seg-content(s) = if type(s) != str { s } else if s.starts-with("/") and s.ends-with("/") and s.len() > 2 {
   [/#(ipa-to-unicode(s.slice(1, -1)))/]
 } else if s.starts-with("[") and s.ends-with("]") and s.len() > 2 {
   [\[#(ipa-to-unicode(s.slice(1, -1)))\]]
@@ -1076,7 +1076,7 @@
 // Draws two parallel bars perpendicular to the parent→child line at its midpoint,
 // matching the same symbol used in autoseg() / multi-tier().
 // (fx,fy) = parent bottom endpoint; (tx,ty) = child top endpoint.
-#let _draw-delink(fx, fy, tx, ty, sw) = {
+#let draw-delink(fx, fy, tx, ty, sw) = {
   let dx = tx - fx
   let dy = ty - fy
   let len = calc.sqrt(dx * dx + dy * dy)
@@ -1103,7 +1103,7 @@
 // ── General post-layout nudge (all tree types) ───────────────────────────────
 // When [voice] and [continuant] coexist they end up at nearly the same vertical
 // level and close in x, causing overlap. Push [voice] down unconditionally.
-#let _apply-general-nudge(nodes) = {
+#let apply-general-nudge(nodes) = {
   let has-cont = nodes.any(e => e.label.ends-with("continuant"))
   let has-dor = nodes.any(e => e.label == "dorsal")
 
@@ -1377,11 +1377,11 @@
   // Only a TRAILING colon counts as a length mark — a colon elsewhere belongs to
   // a TIPA escape such as "\:t" (ʈ) and must not be stripped, or the preset lookup
   // would fail. Strip just the trailing mark; keep the original as label fallback.
-  let _ph-orig = ph
+  let ph-orig = ph
   // Tone is not part of the preset key: "a \tone{5}" loads "a" and keeps ˥ in the label
   let ph = if type(ph) == str { strip-tones(ph) } else { ph }
-  let _is-long = ph != none and type(ph) == str and (ph.ends-with("ː") or ph.ends-with(":"))
-  let ph = if _is-long { ph.trim("ː", at: end, repeat: false).trim(":", at: end, repeat: false) } else { ph }
+  let is-long = ph != none and type(ph) == str and (ph.ends-with("ː") or ph.ends-with(":"))
+  let ph = if is-long { ph.trim("ː", at: end, repeat: false).trim(":", at: end, repeat: false) } else { ph }
 
   // Resolve timing:
   //   auto  → one × normally, two × when ph contains a length mark
@@ -1390,7 +1390,7 @@
   let timing = if timing == false {
     ()
   } else if timing == auto {
-    if _is-long { ($times$, $times$) } else { ($times$,) }
+    if is-long { ($times$, $times$) } else { ($times$,) }
   } else {
     // Coerce bare string/symbol to array, then normalize "mora"/"mu" → μ, "x"/"X" → ×
     let t = if type(timing) == str or type(timing) == symbol { (timing,) } else { timing }
@@ -1406,14 +1406,14 @@
   // When ph is set, load the preset, then apply any explicitly-provided
   // non-default arguments on top. This lets callers override individual keys:
   //   #geom(ph: "O", root: ("+son", "+approx"))  ← root replaces preset's root
-  // Sagey model uses _presets-sagey for vowels; consonants fall back to _presets.
-  let ph-key = if ph != none { _ph-bare(ph) } else { none }
-  let spec = if ph-key != none and ph-key in _presets {
-    let preset-dict = if model == "sagey" and ph-key in _presets-sagey {
-      _presets-sagey
-    } else { _presets }
+  // Sagey model uses presets-sagey for vowels; consonants fall back to geom-presets.
+  let ph-key = if ph != none { ph-bare(ph) } else { none }
+  let spec = if ph-key != none and ph-key in geom-presets {
+    let preset-dict = if model == "sagey" and ph-key in presets-sagey {
+      presets-sagey
+    } else { geom-presets }
     // Use segment label exactly as provided by the user; fall back to the preset's own segment field.
-    let seg = if segment != none { prefix + segment + suffix } else { prefix + _ph-orig + suffix }
+    let seg = if segment != none { prefix + segment + suffix } else { prefix + ph-orig + suffix }
     let overrides = (:)
     if root != () { overrides.insert("root", root) }
     if laryngeal != false { overrides.insert("laryngeal", laryngeal) }
@@ -1460,39 +1460,39 @@
     )
   }
   let spec = (..spec, model: model)
-  let result = _build-tree(spec)
+  let result = build-tree(spec)
   let tree = result.tree
   let is-vocoid = result.is-vocoid
 
-  let nodes = _layout(tree, 0.0, 0.0, none)
-  let nodes = _apply-vocoid-nudge(nodes, is-vocoid)
-  let nodes = _apply-general-nudge(nodes)
+  let nodes = layout-node(tree, 0.0, 0.0, none)
+  let nodes = apply-vocoid-nudge(nodes, is-vocoid)
+  let nodes = apply-general-nudge(nodes)
   // Tag with tree index 1 (single tree)
   let nodes = nodes.map(e => (..e, tidx: 1))
-  let nodes = _apply-positions(nodes, position, false)
+  let nodes = apply-positions(nodes, position, false)
 
   // ── Render ────────────────────────────────────────────────────────────
-  let _loff = 0.20
-  let _dim = luma(65%)
-  let _norm = luma(15%)
+  let label-off = 0.20
+  let dim-color = luma(65%)
+  let norm-color = luma(15%)
   // Per-node color: dim everything not in the highlight set (when set is non-empty).
-  let _nc = nname => if highlight.len() == 0 or nname in highlight { _norm } else { _dim }
+  let node-color = nname => if highlight.len() == 0 or nname in highlight { norm-color } else { dim-color }
 
   // Dynamic baseline: anchor root node (canvas y=0) at the text baseline.
   let y-min = nodes.fold(0.0, (acc, e) => calc.min(acc, e.y))
 
   context {
     let em-in-cu = text.size / (scale-factor * 1cm)
-    let _timing-gap = 0.65 // vertical gap from root to timing tier
-    let _timing-y = 0.55 + _timing-gap // y-coordinate of timing nodes (root at 0)
-    let _t-spacing = 0.55 // horizontal gap between timing nodes
+    let timing-gap = 0.65 // vertical gap from root to timing tier
+    let timing-y = 0.55 + timing-gap // y-coordinate of timing nodes (root at 0)
+    let t-spacing = 0.55 // horizontal gap between timing nodes
     let seg-present = spec.at("segment", default: none) != none
     let y-top = if timing.len() > 0 {
-      // timing nodes sit at _timing-y; segment label (if any) floats above them
+      // timing nodes sit at timing-y; segment label (if any) floats above them
       let label-top = if seg-present {
-        _timing-y + 0.45 + text.size * 0.84 / (scale-factor * 1cm)
+        timing-y + 0.45 + text.size * 0.84 / (scale-factor * 1cm)
       } else {
-        _timing-y + text.size * 0.35 / (scale-factor * 1cm)
+        timing-y + text.size * 0.35 / (scale-factor * 1cm)
       }
       label-top
     } else if seg-present {
@@ -1509,23 +1509,23 @@
         import cetz.draw: *
 
         for entry in nodes {
-          let nname = _node-name(entry.label, entry.tidx)
+          let nname = node-name(entry.label, entry.tidx)
           let is-delinked = nname.slice(0, -1) in delinks
-          let nc = _nc(nname)
+          let nc = node-color(nname)
 
           if entry.par != none {
             let (px, py) = entry.par
-            let (fx, fy) = (px, py - _loff)
-            let (tx, ty) = (entry.x, entry.y + _loff)
+            let (fx, fy) = (px, py - label-off)
+            let (tx, ty) = (entry.x, entry.y + label-off)
             let par-entry = nodes.find(e => e.x == px and e.y == py)
-            let par-nname = if par-entry != none { _node-name(par-entry.label, par-entry.tidx) } else { none }
+            let par-nname = if par-entry != none { node-name(par-entry.label, par-entry.tidx) } else { none }
             let both-highlighted = (
               highlight.len() > 0 and nname in highlight and par-nname != none and par-nname in highlight
             )
-            let line-paint = if highlight.len() == 0 or both-highlighted { _norm } else { _dim }
+            let line-paint = if highlight.len() == 0 or both-highlighted { norm-color } else { dim-color }
             let sw = (paint: line-paint, thickness: 0.016)
             line((fx, fy), (tx, ty), stroke: sw)
-            if is-delinked { _draw-delink(fx, fy, tx, ty, sw) }
+            if is-delinked { draw-delink(fx, fy, tx, ty, sw) }
           }
 
           if entry.kind == "root" {
@@ -1563,9 +1563,9 @@
             }
           } else {
             let inner = if entry.kind == "feature" {
-              [\[#(_display(entry.label, ui-lang: ui-locale))\]]
+              [\[#(display-label(entry.label, ui-lang: ui-locale))\]]
             } else {
-              [#(_display(entry.label, ui-lang: ui-locale))]
+              [#(display-label(entry.label, ui-lang: ui-locale))]
             }
             content(
               (entry.x, entry.y),
@@ -1581,13 +1581,13 @@
           let root-entry = nodes.find(e => e.kind == "root")
           if root-entry != none {
             let label-y = if timing.len() > 0 {
-              root-entry.y + _timing-y + 0.45
+              root-entry.y + timing-y + 0.45
             } else {
               root-entry.y + 0.55
             }
             content(
               (root-entry.x, label-y),
-              tone-runs(text(font: font, size: fsz * 1.2, fill: _norm, _seg(seg-label))),
+              tone-runs(text(font: font, size: fsz * 1.2, fill: norm-color, seg-content(seg-label))),
               anchor: "south",
             )
           }
@@ -1599,14 +1599,14 @@
           if root-entry != none {
             let rx = root-entry.x
             let ry = root-entry.y
-            let t-y = ry + _timing-y
+            let t-y = ry + timing-y
             let n = timing.len()
-            let t-paint = if highlight.len() == 0 { _norm } else { _dim }
+            let t-paint = if highlight.len() == 0 { norm-color } else { dim-color }
             for (i, t) in timing.enumerate() {
-              let tx = if n == 1 { rx } else { rx + (i - (n - 1) / 2.0) * _t-spacing }
+              let tx = if n == 1 { rx } else { rx + (i - (n - 1) / 2.0) * t-spacing }
               line(
-                (rx, ry + _loff),
-                (tx, t-y - _loff),
+                (rx, ry + label-off),
+                (tx, t-y - label-off),
                 stroke: (paint: t-paint, thickness: 0.016),
               )
               content((tx, t-y), text(font: font, size: fsz, fill: t-paint, t))
@@ -1704,19 +1704,19 @@
     let ph-raw = spec.at("ph", default: none)
     // As in geom(), tone is not part of the preset key; the label keeps it (ph-raw)
     let ph-key = if type(ph-raw) == str { strip-tones(ph-raw) } else { ph-raw }
-    let _is-long = ph-key != none and type(ph-key) == str and (ph-key.ends-with("ː") or ph-key.ends-with(":"))
-    let spec = if _is-long {
+    let is-long = ph-key != none and type(ph-key) == str and (ph-key.ends-with("ː") or ph-key.ends-with(":"))
+    let spec = if is-long {
       (..spec, ph: ph-key.trim("ː", at: end, repeat: false).trim(":", at: end, repeat: false))
     } else if ph-key != ph-raw { (..spec, ph: ph-key) } else { spec }
 
     // Resolve preset if ph key is present; explicit spec keys override the preset.
-    // Sagey model uses _presets-sagey for vowels; consonants fall back to _presets.
-    let spec = if "ph" in spec and _ph-bare(spec.at("ph")) in _presets {
+    // Sagey model uses presets-sagey for vowels; consonants fall back to geom-presets.
+    let spec = if "ph" in spec and ph-bare(spec.at("ph")) in geom-presets {
       let ph-val = spec.at("ph")
-      let ph-key = _ph-bare(ph-val)
-      let preset-dict = if model == "sagey" and ph-key in _presets-sagey {
-        _presets-sagey
-      } else { _presets }
+      let ph-key = ph-bare(ph-val)
+      let preset-dict = if model == "sagey" and ph-key in presets-sagey {
+        presets-sagey
+      } else { geom-presets }
       let base = preset-dict.at(ph-key)
       let px = spec.at("prefix", default: "").replace("-", "–")
       let sx = spec.at("suffix", default: "").replace("-", "–")
@@ -1735,7 +1735,7 @@
     let tree-timing = if timing-raw == false {
       ()
     } else if timing-raw == auto {
-      if _is-long { ($times$, $times$) } else { ($times$,) }
+      if is-long { ($times$, $times$) } else { ($times$,) }
     } else {
       let t = if type(timing-raw) == str or type(timing-raw) == symbol { (timing-raw,) } else { timing-raw }
       t.map(t => if type(t) == str {
@@ -1745,16 +1745,16 @@
     }
 
     let spec = (..spec, model: model)
-    let result = _build-tree(spec)
+    let result = build-tree(spec)
     let tree = result.tree
     let is-vocoid = result.is-vocoid
     let ts = spec.at("scale", default: 1.0) // per-tree relative scale
     let px = spec.at("prefix", default: "").replace("-", "–")
     let sx = spec.at("suffix", default: "").replace("-", "–")
     let seg = if spec.at("segment", default: none) != none { px + spec.at("segment") + sx } else { none }
-    let nodes = _layout(tree, 0.0, 0.0, none)
-    let nodes = _apply-vocoid-nudge(nodes, is-vocoid)
-    let nodes = _apply-general-nudge(nodes)
+    let nodes = layout-node(tree, 0.0, 0.0, none)
+    let nodes = apply-vocoid-nudge(nodes, is-vocoid)
+    let nodes = apply-general-nudge(nodes)
     let tidx = idx + 1
     // Scale coordinates and offset into the shared canvas.
     all-nodes = (
@@ -1770,9 +1770,9 @@
           tscale: ts,
         ))
     )
-    let root-w = _tree-w(tree)
+    let root-w = tree-w(tree)
     let root-x = x-cursor + root-w / 2 * ts
-    let root-nname = _node-name("root", tidx)
+    let root-nname = node-name("root", tidx)
     // Record segment label position
     if seg != none {
       seg-labels = seg-labels + ((root-x, 0.0, ts, seg, root-nname, tree-timing.len() > 0),)
@@ -1781,15 +1781,15 @@
     if tree-timing.len() > 0 {
       timing-data = timing-data + ((root-x, ts, tree-timing),)
     }
-    x-cursor = x-cursor + _tree-w(tree) * ts + gap
+    x-cursor = x-cursor + tree-w(tree) * ts + gap
   }
-  let all-nodes = _apply-positions(all-nodes, position, true)
+  let all-nodes = apply-positions(all-nodes, position, true)
 
   // ── Render ────────────────────────────────────────────────────────────
-  let _loff = 0.20
-  let _dim = luma(65%)
-  let _norm = luma(15%)
-  let _nc = nname => if highlight.len() == 0 or nname in highlight { _norm } else { _dim }
+  let label-off = 0.20
+  let dim-color = luma(65%)
+  let norm-color = luma(15%)
+  let node-color = nname => if highlight.len() == 0 or nname in highlight { norm-color } else { dim-color }
 
   let y-min-g = all-nodes.fold(0.0, (acc, e) => calc.min(acc, e.y))
 
@@ -1798,23 +1798,23 @@
   // because CeTZ processes drawing commands in a special context.
   let name-to-pos = (:)
   for e in all-nodes {
-    name-to-pos.insert(_node-name(e.label, e.tidx), (e.x, e.y, _loff * e.tscale))
+    name-to-pos.insert(node-name(e.label, e.tidx), (e.x, e.y, label-off * e.tscale))
   }
 
   context {
     let em-in-cu-g = text.size / (scale-factor * 1cm)
-    let _timing-gap = 0.65
-    let _timing-y = 0.55 + _timing-gap
-    let _t-spacing = 0.55
+    let timing-gap = 0.65
+    let timing-y = 0.55 + timing-gap
+    let t-spacing = 0.55
     // y-top-g: highest point across all trees (timing + segment labels)
     let y-top-g = {
       let timing-tops = timing-data.map(td => {
         let (rx, ts, tt) = td
         let has-seg = seg-labels.any(sl => calc.abs(sl.at(0) - rx) < 0.001)
         if has-seg {
-          (_timing-y + 0.45 + text.size * 0.84 / (scale-factor * 1cm)) * ts
+          (timing-y + 0.45 + text.size * 0.84 / (scale-factor * 1cm)) * ts
         } else {
-          (_timing-y + text.size * 0.35 / (scale-factor * 1cm)) * ts
+          (timing-y + text.size * 0.35 / (scale-factor * 1cm)) * ts
         }
       })
       let seg-tops = seg-labels
@@ -1837,25 +1837,25 @@
 
         // Draw all tree nodes
         for entry in all-nodes {
-          let nname = _node-name(entry.label, entry.tidx)
+          let nname = node-name(entry.label, entry.tidx)
           let ts = entry.tscale
           let efsz = fsz * ts
-          let eloff = _loff * ts
-          let nc = _nc(nname)
+          let eloff = label-off * ts
+          let nc = node-color(nname)
 
           if entry.par != none {
             let (px, py) = entry.par
             let (fx, fy) = (px, py - eloff)
             let (tx, ty) = (entry.x, entry.y + eloff)
             let par-entry = all-nodes.find(e => e.x == px and e.y == py)
-            let par-nname = if par-entry != none { _node-name(par-entry.label, par-entry.tidx) } else { none }
+            let par-nname = if par-entry != none { node-name(par-entry.label, par-entry.tidx) } else { none }
             let both-highlighted = (
               highlight.len() > 0 and nname in highlight and par-nname != none and par-nname in highlight
             )
-            let line-paint = if highlight.len() == 0 or both-highlighted { _norm } else { _dim }
+            let line-paint = if highlight.len() == 0 or both-highlighted { norm-color } else { dim-color }
             let sw = (paint: line-paint, thickness: 0.016)
             line((fx, fy), (tx, ty), stroke: sw)
-            if nname in delinks { _draw-delink(fx, fy, tx, ty, sw) }
+            if nname in delinks { draw-delink(fx, fy, tx, ty, sw) }
           }
 
           if entry.kind == "root" {
@@ -1893,9 +1893,9 @@
             }
           } else {
             let inner = if entry.kind == "feature" {
-              [\[#(_display(entry.label, ui-lang: ui-locale))\]]
+              [\[#(display-label(entry.label, ui-lang: ui-locale))\]]
             } else {
-              [#(_display(entry.label, ui-lang: ui-locale))]
+              [#(display-label(entry.label, ui-lang: ui-locale))]
             }
             content(
               (entry.x, entry.y),
@@ -1907,24 +1907,24 @@
 
         // Segment labels — always full colour (never dimmed by highlight)
         for (sx, sy, ts, seg, root-nname, has-timing) in seg-labels {
-          let label-y = sy + (if has-timing { (_timing-y + 0.45) * ts } else { 0.55 * ts })
-          let seg-body = _seg(seg)
+          let label-y = sy + (if has-timing { (timing-y + 0.45) * ts } else { 0.55 * ts })
+          let seg-body = seg-content(seg)
           content(
             (sx, label-y),
-            tone-runs(text(font: font, size: fsz * ts * 1.2, fill: _norm, seg-body)),
+            tone-runs(text(font: font, size: fsz * ts * 1.2, fill: norm-color, seg-body)),
             anchor: "south",
           )
         }
 
         // Timing tiers
-        let t-paint = if highlight.len() == 0 { _norm } else { _dim }
+        let t-paint = if highlight.len() == 0 { norm-color } else { dim-color }
         for (rx, ts, tt) in timing-data {
           let ry = 0.0
-          let t-y = ry + _timing-y * ts
+          let t-y = ry + timing-y * ts
           let n = tt.len()
           let loff = 0.20 * ts
           for (i, t) in tt.enumerate() {
-            let tx = if n == 1 { rx } else { rx + (i - (n - 1) / 2.0) * _t-spacing * ts }
+            let tx = if n == 1 { rx } else { rx + (i - (n - 1) / 2.0) * t-spacing * ts }
             line(
               (rx, ry + loff),
               (tx, t-y - loff),
@@ -1958,7 +1958,7 @@
             let (tx, ty, t-loff) = name-to-pos.at(to-name)
             // Dim arrow if neither endpoint is highlighted (when highlight is active).
             let arrow-lit = highlight.len() == 0 or from-name in highlight or to-name in highlight
-            let paint = if arrow-lit { paint } else { _dim }
+            let paint = if arrow-lit { paint } else { dim-color }
             // Arrows connect to the TOP of each node (where parent lines terminate),
             // EXCEPT for root nodes which have no parent — they connect at the BOTTOM
             // (facing their children) to avoid landing near the segment label above.

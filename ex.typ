@@ -55,7 +55,7 @@
 // Split content at & characters into an array of cell contents.
 // Walks the content tree, accumulating children into cells.
 // Trims leading/trailing space nodes from each cell.
-#let _split-cells(body) = {
+#let split-cells(body) = {
   let children = if body.has("children") { body.children } else { (body,) }
   let cells = ()
   let current = ()
@@ -85,14 +85,14 @@
 }
 
 // Check if content contains an & text node
-#let _has-ampersand(body) = {
+#let has-ampersand(body) = {
   let children = if body.has("children") { body.children } else { (body,) }
   children.any(c => c.has("text") and c.text.contains("&"))
 }
 
 // Classify body content to determine rendering mode
 // Typst's `- item` syntax creates list.item elements in a sequence (not wrapped in a list)
-#let _classify-body(body) = {
+#let classify-body(body) = {
   if body.func() == list.item { return "list" }
   if body.func() == table { return "legacy" }
   if body.has("children") {
@@ -105,7 +105,7 @@
 }
 
 // Extract list items from body (may be nested in a sequence)
-#let _extract-items(body) = {
+#let extract-items(body) = {
   if body.func() == list.item { return (body,) }
   if body.has("children") {
     return body.children.filter(c => c.func() == list.item)
@@ -115,9 +115,9 @@
 
 // Build a grid from list items with auto numbering and lettering
 // Supports & cell separator for tabular data
-#let _build-subex-grid(items, labels, columns, numbered: true) = {
+#let build-subex-grid(items, labels, columns, numbered: true) = {
   // Check if any item has tabular cells
-  let has-tabular = items.any(item => _has-ampersand(item.body))
+  let has-tabular = items.any(item => has-ampersand(item.body))
 
   let cells = ()
   let n-data-cols = 1 // default: single content column
@@ -157,7 +157,7 @@
     cells.push(letter-cell)
 
     if has-tabular {
-      let data-cells = _split-cells(item.body)
+      let data-cells = split-cells(item.body)
       n-data-cols = calc.max(n-data-cols, data-cells.len())
       for cell in data-cells {
         cells.push(cell)
@@ -205,13 +205,13 @@
 ) = {
   // Build the smart body content (list, single, or legacy)
   // numbered: false when title branch handles the example number
-  let _build-smart-body(body, labels, columns, numbered: true) = {
-    let mode = _classify-body(body)
+  let build-smart-body(body, labels, columns, numbered: true) = {
+    let mode = classify-body(body)
     if mode == "list" {
-      let items = _extract-items(body)
-      _build-subex-grid(items, labels, columns, numbered: numbered)
-    } else if mode == "single" and _has-ampersand(body) {
-      let data-cells = _split-cells(body)
+      let items = extract-items(body)
+      build-subex-grid(items, labels, columns, numbered: numbered)
+    } else if mode == "single" and has-ampersand(body) {
+      let data-cells = split-cells(body)
       let data-col-spec = if columns != () { columns } else {
         range(data-cells.len()).map(_ => auto)
       }
@@ -233,7 +233,7 @@
       example-counter.step()
       [(#(example-counter.get().first() + 1))]
     }
-    let smart-body = _build-smart-body(body, labels, columns, numbered: false)
+    let smart-body = build-smart-body(body, labels, columns, numbered: false)
     grid(
       columns: (auto, 1fr),
       column-gutter: 0.75em,
@@ -243,11 +243,11 @@
       [], smart-body,
     )
   } else {
-    let mode = _classify-body(body)
+    let mode = classify-body(body)
     if mode == "list" {
       // List mode: auto number + auto letter sub-examples (with optional & cells)
-      let items = _extract-items(body)
-      _build-subex-grid(items, labels, columns)
+      let items = extract-items(body)
+      build-subex-grid(items, labels, columns)
     } else if mode == "single" {
       // Single-item mode: auto number to the left
       let num = context {
@@ -256,8 +256,8 @@
         [(#(example-counter.get().first() + 1))]
       }
       // Check for tabular cells in single-item mode
-      if _has-ampersand(body) {
-        let data-cells = _split-cells(body)
+      if has-ampersand(body) {
+        let data-cells = split-cells(body)
         let data-col-spec = if columns != () { columns } else {
           range(data-cells.len()).map(_ => auto)
         }

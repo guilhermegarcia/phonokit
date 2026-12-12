@@ -119,20 +119,20 @@
   "french": ("ɛ", "œ", "ɔ", "ɑ"),
 )
 
-#let _strip-nasal(vowel) = vowel.normalize(form: "nfd").replace("̃", "")
+#let strip-nasal(vowel) = vowel.normalize(form: "nfd").replace("̃", "")
 
 // Length marks: long (ː) and half-long (ˑ). They are separate grapheme
 // clusters, so they attach to whichever vowel cluster precedes them.
-#let _length-marks = ("ː", "ˑ")
-#let _strip-length(s) = _length-marks.fold(s, (acc, m) => acc.replace(m, ""))
+#let length-marks = ("ː", "ˑ")
+#let strip-length(s) = length-marks.fold(s, (acc, m) => acc.replace(m, ""))
 
 // Ordered variant keys of one vowel quality: the plain vowel first if it
 // occurs, then each length-marked variant in the order seen ("i", "iː").
-#let _variant-keys(prefix, short, marks) = {
+#let variant-keys(prefix, short, marks) = {
   (if short { (prefix,) } else { () }) + marks.map(m => prefix + m)
 }
 
-#let _collect-custom-vowels(input) = {
+#let collect-custom-vowels(input) = {
   let converted = ipa-to-unicode(input.replace(regex("\\s+"), " "))
   let oral = ""
   let nasals = ()
@@ -147,13 +147,13 @@
 
   for cluster in converted.clusters() {
     let decomposed = cluster.normalize(form: "nfd")
-    let base = _strip-nasal(decomposed)
-    if cluster in _length-marks and prev-is-vowel {
+    let base = strip-nasal(decomposed)
+    if cluster in length-marks and prev-is-vowel {
       let last = tokens.pop()
       last.mark = cluster
       tokens.push(last)
       prev-is-vowel = false
-    } else if cluster in _length-marks {
+    } else if cluster in length-marks {
       // A mark after an unknown symbol ("p:") is reported through that symbol
       if not prev-is-rejected and cluster not in orphans {
         orphans.push(cluster)
@@ -190,9 +190,9 @@
       let short = own.any(t => t.mark == none)
       let marks = own.filter(t => t.mark != none).map(t => t.mark).dedup()
       if nasal {
-        nasal-variants.insert(base, _variant-keys(base + "\u{0303}", short, marks))
+        nasal-variants.insert(base, variant-keys(base + "\u{0303}", short, marks))
       } else {
-        variants.insert(base, _variant-keys(base, short, marks))
+        variants.insert(base, variant-keys(base, short, marks))
       }
     }
     // A vowel given only nasalized still plots its plain oral glyph
@@ -206,8 +206,8 @@
 // vowel it names: (base, index) into `variants.at(base)`, or none. Variants
 // are independent characters: only an exact key matches, so "i:" picks "iː"
 // and "i" picks the short "i", never the other.
-#let _resolve-variant(variants, target) = {
-  let base = _strip-length(target)
+#let resolve-variant(variants, target) = {
+  let base = strip-length(target)
   if base not in variants { return none }
   let idx = variants.at(base).position(k => k == target)
   if idx != none { (base, idx) } else { none }
@@ -292,7 +292,7 @@
     if unknown.len() > 0 {
       return [*Error:* Unknown command(s): #unknown.map(c => raw(as-typed(c))).join(", "). \ #presets]
     }
-    let parsed = _collect-custom-vowels(vowel-string)
+    let parsed = collect-custom-vowels(vowel-string)
     if parsed.rejected.len() > 0 {
       return [*Error:* Unknown symbol(s): #parsed.rejected.map(r => raw(as-typed(r))).join(", "). \ #presets]
     }
@@ -361,7 +361,7 @@
   // highlights (arrays in the same (tipa-str, x, y) format as shift:).
   // Regular highlights name one variant: "i:" never highlights a short "i".
   let highlight-variants = highlight.filter(h => type(h) == str)
-    .map(h => _resolve-variant(variants, ipa-to-unicode(h)))
+    .map(h => resolve-variant(variants, ipa-to-unicode(h)))
     .filter(r => r != none)
   let highlight-shifts = highlight.filter(h => type(h) != str)
     .map(h => (ipa-to-unicode(h.at(0)), h.at(1), h.at(2)))
@@ -520,9 +520,9 @@
     // overflowing to the right. So a shift of (0, 0) lands on the original,
     // and "i" and "iː" shifted by the same x keep their i's aligned.
     let shift-origin(key) = {
-      let r = _resolve-variant(variants, key)
+      let r = resolve-variant(variants, key)
       if r != none { (pos: variant-pos(..r), whole: r.at(1) > 0) }
-      else { (pos: vowel-pos(_strip-length(key)), whole: false) }
+      else { (pos: vowel-pos(strip-length(key)), whole: false) }
     }
     let shift-pos(key, dx, dy) = {
       let o = shift-origin(key).pos
@@ -531,7 +531,7 @@
     // Highlights and arrows aim at the centre of the whole label ("iː", not
     // its i). A label anchored on its base glyph has its centre this far to
     // the right of the anchor; zero for a plain vowel.
-    let mark-offset(key, size) = (width-of(size, key) - width-of(size, _strip-length(key))) / 2
+    let mark-offset(key, size) = (width-of(size, key) - width-of(size, strip-length(key))) / 2
     let variant-centre(base, idx) = {
       let p = variant-pos(base, idx)
       let dx = if idx == 0 { mark-offset(variants.at(base).at(0), label-size) } else { 0 }
@@ -555,7 +555,7 @@
     // Build the global obstacle list for curved-arrow avoidance:
     // all plotted vowels plus all shifted copies, pre-computed once.
     let shifted-obs = shift
-      .filter(s => _strip-length(ipa-to-unicode(s.at(0))) in vowel-data)
+      .filter(s => strip-length(ipa-to-unicode(s.at(0))) in vowel-data)
       .map(s => shift-centre(ipa-to-unicode(s.at(0)), s.at(1), s.at(2)))
     let preset-name = if vowel-string != none and vowel-string in language-vowels {
       vowel-string
@@ -634,12 +634,12 @@
     let pos-of(endpoint) = {
       let is-str = type(endpoint) == str
       let key = ipa-to-unicode(if is-str { endpoint } else { endpoint.at(0) })
-      let v = _strip-length(key)
+      let v = strip-length(key)
       let x-off = if is-str { 0 } else { endpoint.at(1) }
       let y-off = if is-str { 0 } else { endpoint.at(2) }
       // A plain endpoint on a plotted vowel targets that variant; shifted
       // endpoints and vowels not plotted use the canonical position
-      let r = if is-str { _resolve-variant(variants, key) } else { none }
+      let r = if is-str { resolve-variant(variants, key) } else { none }
       let n = if is-str { nasal-slot(key) } else { none }
       if r != none {
         (true, variant-centre(..r))
@@ -660,7 +660,7 @@
     let end-radius(endpoint) = {
       let highlighted = if type(endpoint) == str {
         let key = ipa-to-unicode(endpoint)
-        _resolve-variant(variants, key) in highlight-variants or nasal-slot(key) in nasal-highlights
+        resolve-variant(variants, key) in highlight-variants or nasal-slot(key) in nasal-highlights
       } else {
         let v = ipa-to-unicode(endpoint.at(0))
         highlight-shifts.any(h => h.at(0) == v and h.at(1) == endpoint.at(1) and h.at(2) == endpoint.at(2))
@@ -677,7 +677,7 @@
       let r = end-radius(endpoint)
       if r > scaled-circle-radius or type(endpoint) != str { return r }
       let key = ipa-to-unicode(endpoint)
-      let o = _resolve-variant(variants, key)
+      let o = resolve-variant(variants, key)
       let n = if o == none { nasal-slot(key) } else { none }
       let (label, size, siblings) = if o != none {
         (variants.at(o.at(0)).at(o.at(1)), label-size, variants.at(o.at(0)).len())
@@ -733,8 +733,8 @@
     // The two bases an arrow links, if they are a minimal pair ("i" → "y")
     let pair-of(arrow) = {
       if type(arrow.at(0)) != str or type(arrow.at(1)) != str { return none }
-      let r1 = _resolve-variant(variants, ipa-to-unicode(arrow.at(0)))
-      let r2 = _resolve-variant(variants, ipa-to-unicode(arrow.at(1)))
+      let r1 = resolve-variant(variants, ipa-to-unicode(arrow.at(0)))
+      let r2 = resolve-variant(variants, ipa-to-unicode(arrow.at(1)))
       if r1 == none or r2 == none or r1.at(0) == r2.at(0) { return none }
       if is-pair(vowel-data.at(r1.at(0)), vowel-data.at(r2.at(0))) { (r1.at(0), r2.at(0)) } else { none }
     }
@@ -759,7 +759,7 @@
       // comes up into the target. It has room for its head, so the minimum
       // distance doesn't apply.
       let rr = if type(arrow.at(0)) == str and type(arrow.at(1)) == str {
-        (_resolve-variant(variants, ipa-to-unicode(arrow.at(0))), _resolve-variant(variants, ipa-to-unicode(arrow.at(1))))
+        (resolve-variant(variants, ipa-to-unicode(arrow.at(0))), resolve-variant(variants, ipa-to-unicode(arrow.at(1))))
       } else { (none, none) }
       let sibling-arrow = rr.at(0) != none and rr.at(1) != none and rr.at(0).at(0) == rr.at(1).at(0) and rr.at(0).at(1) != rr.at(1).at(1)
       if curved != false and (is-pair-arrow or sibling-arrow) and fr.at(0) and tr.at(0) {
@@ -986,7 +986,7 @@
       let vowel = ipa-to-unicode(s.at(0))
       let x-off = s.at(1)
       let y-off = s.at(2)
-      if _strip-length(vowel) in vowel-data {
+      if strip-length(vowel) in vowel-data {
         shift-positions.push((
           vowel: vowel,
           pos: shift-pos(vowel, x-off, y-off),
@@ -1159,7 +1159,7 @@
       ink-guard(sp.pos, sp.vowel, resolved-shift-size)
       let body = shifted-vowel-text(resolved-shift-size, sp.vowel)
       content(sp.pos, if sp.whole { body } else {
-        box(width: measure(shifted-vowel-text(resolved-shift-size, _strip-length(sp.vowel))).width, body)
+        box(width: measure(shifted-vowel-text(resolved-shift-size, strip-length(sp.vowel))).width, body)
       })
     }
   })

@@ -1,6 +1,6 @@
 // Shared UI-language helpers for translatable labels.
 
-#let _ui-lang-aliases = (
+#let ui-lang-aliases = (
   "en": "en",
   "english": "en",
   "fr": "fr",
@@ -9,21 +9,21 @@
   "portuguese": "pt",
 )
 
-#let _ui-lang-available = "en, english, fr, french, pt, portuguese"
+#let ui-lang-available = "en, english, fr, french, pt, portuguese"
 
 #let resolve-ui-lang(ui-lang) = {
   if type(ui-lang) != str {
     none
   } else {
     let key = lower(ui-lang.trim())
-    _ui-lang-aliases.at(key, default: none)
+    ui-lang-aliases.at(key, default: none)
   }
 }
 
 #let ui-lang-error(ui-lang) = [*Error:* UI language "#ui-lang" not available. \
-  Available UI languages: #_ui-lang-available]
+  Available UI languages: #ui-lang-available]
 
-#let _consonant-ui-labels = (
+#let consonant-ui-labels = (
   "en": (
     places: (
       "Bilabial",
@@ -194,9 +194,9 @@
   ),
 )
 
-#let ui-consonant-labels(ui-lang) = _consonant-ui-labels.at(ui-lang)
+#let ui-consonant-labels(ui-lang) = consonant-ui-labels.at(ui-lang)
 
-#let _feature-ui-labels = (
+#let feature-ui-labels = (
   "en": (
     "consonantal": "consonantal",
     "sonorant": "sonorant",
@@ -280,9 +280,9 @@
   ),
 )
 
-#let ui-feature-label(key, ui-lang) = _feature-ui-labels.at(ui-lang).at(key, default: key)
+#let ui-feature-label(key, ui-lang) = feature-ui-labels.at(ui-lang).at(key, default: key)
 
-#let _geom-ui-labels = (
+#let geom-ui-labels = (
   "en": (
     "root": "root",
     "laryngeal": "laryngeal",
@@ -372,4 +372,4 @@
   ),
 )
 
-#let ui-geom-label(key, ui-lang) = _geom-ui-labels.at(ui-lang).at(key, default: key)
+#let ui-geom-label(key, ui-lang) = geom-ui-labels.at(ui-lang).at(key, default: key)

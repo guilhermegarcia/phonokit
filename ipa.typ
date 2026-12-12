@@ -390,7 +390,7 @@
 
   // Define combining diacritics
   // Forward-looking: precede the phoneme in input (e.g., \~ a → ã)
-  let forward_diacritics = (
+  let forward-diacritics = (
     "\\~": "̃", // combining tilde (nasalization)
     "\\r": "̥", // combining ring below (devoicing)
     "\\v": "̩", // combining vertical line below (syllabic)
@@ -410,7 +410,7 @@
   )
 
   // Backward-looking: follow the phoneme in input (e.g., p \h → pʰ)
-  let backward_diacritics = (
+  let backward-diacritics = (
     "\\*": "̚", // combining left angle above (unreleased)
     "\\h": "ʰ", // modifier letter small h (aspirated)
     "\\velar": "ˠ",
@@ -421,7 +421,7 @@
 
   // Below-diacritics clash with descenders (e.g., ŋ̩). IPA convention:
   // place them above instead (ŋ̍, ŋ̊).
-  let above_alternates = (
+  let above-alternates = (
     "̩": "̍", // vertical line below -> vertical line above
     "̥": "̊", // ring below -> ring above
     "̪": "͆", // bridge below -> bridge above (dental)
@@ -437,8 +437,8 @@
     "ʖ", // inverted glottal stop: marks read better above
   )
   let attach = (base, diacritic) => {
-    if diacritic in above_alternates and base in descenders {
-      above_alternates.at(diacritic)
+    if diacritic in above-alternates and base in descenders {
+      above-alternates.at(diacritic)
     } else {
       diacritic
     }
@@ -451,37 +451,37 @@
   let result = ""
   let i = 0
   // Forward diacritics stack: "\\` \\v m" gives a low-tone syllabic m
-  let pending_diacritics = ()
+  let pending-diacritics = ()
 
   while i < tokens.len() {
     let token = tokens.at(i)
 
     // Check if this token is a forward-looking diacritic
-    if token in forward_diacritics {
+    if token in forward-diacritics {
       // Store it to apply to next character
-      pending_diacritics.push(forward_diacritics.at(token))
-    } else if token in backward_diacritics {
+      pending-diacritics.push(forward-diacritics.at(token))
+    } else if token in backward-diacritics {
       // Apply immediately to previous character
-      result += backward_diacritics.at(token)
+      result += backward-diacritics.at(token)
     } else if token.contains("\\") {
       // Backslash command
       if token in mappings {
         result += mappings.at(token)
         // Apply pending diacritics if any
-        for d in pending_diacritics {
+        for d in pending-diacritics {
           result += attach(mappings.at(token), d)
         }
-        pending_diacritics = ()
+        pending-diacritics = ()
       } else {
         result += token
       }
     } else if token in mappings {
       // No backslash, but the whole token is a mapping (e.g., "||")
       result += mappings.at(token)
-      for d in pending_diacritics {
+      for d in pending-diacritics {
         result += attach(mappings.at(token), d)
       }
-      pending_diacritics = ()
+      pending-diacritics = ()
     } else {
       // No backslash: split into individual characters
       let chars = token.clusters()
@@ -497,10 +497,10 @@
         result += out
         // Apply pending diacritics to first character only
         if idx == 0 {
-          for d in pending_diacritics {
+          for d in pending-diacritics {
             result += attach(out, d)
           }
-          pending_diacritics = ()
+          pending-diacritics = ()
         }
       }
     }

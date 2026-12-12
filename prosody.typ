@@ -463,7 +463,7 @@
     stressed: stressed,
   )
 
-  let sym_syll = symbol.at(0, default: "σ")
+  let sym-syll = symbol.at(0, default: "σ")
 
   let diagram-scale = scale
   box(baseline: 50%, cetz.canvas(length: 1cm * diagram-scale, {
@@ -533,7 +533,7 @@
     content((x-offset, sigma-y + 0.54), context text(
       size: 12 * diagram-scale * 1pt,
       font: phonokit-font.get(),
-    )[#sigma-label(sym_syll, syll.tone)])
+    )[#sigma-label(sym-syll, syll.tone)])
 
     // Onset branches (if exists)
     if has-onset {
@@ -649,8 +649,8 @@
     return prosody-warning[Too many nucleus segments (max 5 to avoid line crossings). Found: #nucleus-segments-temp.len()]
   }
 
-  let sym_syll = symbol.at(0, default: "σ")
-  let sym_mora = symbol.at(1, default: "μ")
+  let sym-syll = symbol.at(0, default: "σ")
+  let sym-mora = symbol.at(1, default: "μ")
 
   let diagram-scale = scale
   box(baseline: 50%, cetz.canvas(length: 1cm * diagram-scale, {
@@ -667,7 +667,7 @@
     content((x-offset, sigma-y + 0.54), context text(
       size: 12 * diagram-scale * 1pt,
       font: phonokit-font.get(),
-    )[#sigma-label(sym_syll, parsed.tone)])
+    )[#sigma-label(sym-syll, parsed.tone)])
 
     // Calculate segment counts
     let onset-segments = if parsed.onset != "" { smart-clusters(parsed.onset) } else { () }
@@ -740,8 +740,8 @@
       let mora2-x = nucleus-mora-x + mora-spacing / 2
 
       // Draw two μ nodes
-      content((mora1-x, mora-y), context text(size: 12 * diagram-scale * 1pt, font: phonokit-font.get())[#sym_mora])
-      content((mora2-x, mora-y), context text(size: 12 * diagram-scale * 1pt, font: phonokit-font.get())[#sym_mora])
+      content((mora1-x, mora-y), context text(size: 12 * diagram-scale * 1pt, font: phonokit-font.get())[#sym-mora])
+      content((mora2-x, mora-y), context text(size: 12 * diagram-scale * 1pt, font: phonokit-font.get())[#sym-mora])
 
       // Lines from σ to both morae
       line((x-offset, sigma-y + 0.25), (mora1-x, mora-y + 0.35))
@@ -767,7 +767,7 @@
       content((nucleus-mora-x, mora-y), context text(
         size: 12 * diagram-scale * 1pt,
         font: phonokit-font.get(),
-      )[#sym_mora])
+      )[#sym-mora])
       line((x-offset, sigma-y + 0.25), (nucleus-mora-x, mora-y + 0.35))
 
       // Draw nucleus segments below mora
@@ -790,7 +790,7 @@
       if coda {
         // Moraic coda: ONE μ for all coda segments (they share the mora)
         // Draw the coda μ
-        content((coda-x, mora-y), context text(size: 12 * diagram-scale * 1pt, font: phonokit-font.get())[#sym_mora])
+        content((coda-x, mora-y), context text(size: 12 * diagram-scale * 1pt, font: phonokit-font.get())[#sym-mora])
 
         // Line from σ to coda μ
         line((x-offset, sigma-y + 0.25), (coda-x, mora-y + 0.35))
@@ -1096,8 +1096,8 @@
   // Find stressed syllable (head of foot)
   let head-idx = head-of(syllables, range(syllables.len()), 0)
 
-  let sym_foot = symbol.at(0, default: "Σ")
-  let sym_syll = symbol.at(1, default: "σ")
+  let sym-foot = symbol.at(0, default: "Σ")
+  let sym-syll = symbol.at(1, default: "σ")
 
   let diagram-scale = scale
 
@@ -1207,7 +1207,7 @@
     let ft-height = sigma-y-label + 0.26 + line-len(foot-line, 0) + 0.25
 
     // Draw Ft node above the head
-    content((foot-x, ft-height), context text(size: 12 * diagram-scale * 1pt, font: phonokit-font.get())[#sym_foot])
+    content((foot-x, ft-height), context text(size: 12 * diagram-scale * 1pt, font: phonokit-font.get())[#sym-foot])
 
     // Detect geminates
     // A geminate occurs when the last consonant of a coda matches the first consonant of the next onset
@@ -1235,7 +1235,7 @@
       content((x-offset, sigma-y + 0.54), context text(
         size: 12 * diagram-scale * 1pt,
         font: phonokit-font.get(),
-      )[#sigma-label(sym_syll, syll.tone)])
+      )[#sigma-label(sym-syll, syll.tone)])
 
       // Line from Ft to σ
       line((foot-x, ft-height - 0.25), (x-offset, sigma-y + 0.8))
@@ -1405,9 +1405,9 @@
     }
   }
 
-  let sym_word = symbol.at(0, default: "ω")
-  let sym_foot = symbol.at(1, default: "Σ")
-  let sym_syll = symbol.at(2, default: "σ")
+  let sym-word = symbol.at(0, default: "ω")
+  let sym-foot = symbol.at(1, default: "Σ")
+  let sym-syll = symbol.at(2, default: "σ")
 
   let diagram-scale = scale
 
@@ -1587,7 +1587,7 @@
       }
     }
 
-    content((pwd-x, pwd-height), context text(size: 12 * diagram-scale * 1pt, font: phonokit-font.get())[#sym_word])
+    content((pwd-x, pwd-height), context text(size: 12 * diagram-scale * 1pt, font: phonokit-font.get())[#sym-word])
 
     // Detect geminates
     // A geminate occurs when the last consonant of a coda matches the first consonant of the next onset
@@ -1615,7 +1615,7 @@
         content((x-offset, sigma-y + 0.54), context text(
           size: 12 * diagram-scale * 1pt,
           font: phonokit-font.get(),
-        )[#sigma-label(sym_syll, syll.tone)])
+        )[#sigma-label(sym-syll, syll.tone)])
         line((pwd-x, pwd-height - 0.3), (x-offset, sigma-y + 0.75))
 
         let gem-coda-x = none
@@ -1655,7 +1655,7 @@
 
       let foot-x = start-x + syllable-positions.at(head-idx)
 
-      content((foot-x, foot-y), context text(size: 12 * diagram-scale * 1pt, font: phonokit-font.get())[#sym_foot])
+      content((foot-x, foot-y), context text(size: 12 * diagram-scale * 1pt, font: phonokit-font.get())[#sym-foot])
       line((pwd-x, pwd-height - 0.3), (foot-x, foot-y + 0.25))
 
       for syll-idx in foot {
@@ -1665,7 +1665,7 @@
         content((x-offset, sigma-y + 0.54), context text(
           size: 12 * diagram-scale * 1pt,
           font: phonokit-font.get(),
-        )[#sigma-label(sym_syll, syll.tone)])
+        )[#sigma-label(sym-syll, syll.tone)])
         line((foot-x, foot-y - 0.25), (x-offset, sigma-y + 0.8))
 
         let gem-coda-x = none
@@ -1801,9 +1801,9 @@
   // Find stressed syllable (head of foot)
   let head-idx = head-of(syllables, range(syllables.len()), 0)
 
-  let sym_foot = symbol.at(0, default: "Σ")
-  let sym_syll = symbol.at(1, default: "σ")
-  let sym_mora = symbol.at(2, default: "μ")
+  let sym-foot = symbol.at(0, default: "Σ")
+  let sym-syll = symbol.at(1, default: "σ")
+  let sym-mora = symbol.at(2, default: "μ")
 
   let diagram-scale = scale
 
@@ -1918,7 +1918,7 @@
     let ft-height = sigma-y-label + 0.26 + line-len(foot-line, 0) + 0.25
 
     // Draw Ft node above the head
-    content((foot-x, ft-height), context text(size: 12 * diagram-scale * 1pt, font: phonokit-font.get())[#sym_foot])
+    content((foot-x, ft-height), context text(size: 12 * diagram-scale * 1pt, font: phonokit-font.get())[#sym-foot])
 
     // Detect geminates
     // A geminate occurs when the last consonant of a coda matches the first consonant of the next onset
@@ -1946,7 +1946,7 @@
       content((x-offset, sigma-y + 0.54), context text(
         size: 12 * diagram-scale * 1pt,
         font: phonokit-font.get(),
-      )[#sigma-label(sym_syll, syll.tone)])
+      )[#sigma-label(sym-syll, syll.tone)])
 
       // Line from Ft to σ
       line((foot-x, ft-height - 0.25), (x-offset, sigma-y + 0.8))
@@ -1972,7 +1972,7 @@
         diagram-scale: diagram-scale,
         geminate-coda-x: gem-coda-x,
         geminate-onset-x: gem-onset-x,
-        mora-symbol: sym_mora,
+        mora-symbol: sym-mora,
         mora-y-override: mora-y,
       )
     }
@@ -2119,10 +2119,10 @@
     }
   }
 
-  let sym_word = symbol.at(0, default: "ω")
-  let sym_foot = symbol.at(1, default: "Σ")
-  let sym_syll = symbol.at(2, default: "σ")
-  let sym_mora = symbol.at(3, default: "μ")
+  let sym-word = symbol.at(0, default: "ω")
+  let sym-foot = symbol.at(1, default: "Σ")
+  let sym-syll = symbol.at(2, default: "σ")
+  let sym-mora = symbol.at(3, default: "μ")
 
   let diagram-scale = scale
 
@@ -2310,7 +2310,7 @@
     }
 
     // Draw PWd node
-    content((pwd-x, pwd-y), context text(size: 12 * diagram-scale * 1pt, font: phonokit-font.get())[#sym_word])
+    content((pwd-x, pwd-y), context text(size: 12 * diagram-scale * 1pt, font: phonokit-font.get())[#sym-word])
 
     // Detect geminates
     // A geminate occurs when the last consonant of a coda matches the first consonant of the next onset
@@ -2336,7 +2336,7 @@
       let head-idx = head-of(syllables, foot-sylls, foot-sylls.at(0))
 
       let foot-x = start-x + syllable-positions.at(head-idx)
-      content((foot-x, ft-y), context text(size: 12 * diagram-scale * 1pt, font: phonokit-font.get())[#sym_foot])
+      content((foot-x, ft-y), context text(size: 12 * diagram-scale * 1pt, font: phonokit-font.get())[#sym-foot])
       line((pwd-x, pwd-y - 0.3), (foot-x, ft-y + 0.25))
 
       // Draw lines from Ft to syllables in this foot
@@ -2362,7 +2362,7 @@
       content((x-offset, sigma-y + 0.54), context text(
         size: 12 * diagram-scale * 1pt,
         font: phonokit-font.get(),
-      )[#sigma-label(sym_syll, syll.tone)])
+      )[#sigma-label(sym-syll, syll.tone)])
 
       // Check for geminate
       let gem-coda-x = none
@@ -2385,7 +2385,7 @@
         diagram-scale: diagram-scale,
         geminate-coda-x: gem-coda-x,
         geminate-onset-x: gem-onset-x,
-        mora-symbol: sym_mora,
+        mora-symbol: sym-mora,
         mora-y-override: mora-y,
       )
     }
