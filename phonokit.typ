@@ -2919,7 +2919,7 @@ Typst is still in its infancy, and I believe most linguists do not know about it
   caption: [IPA Reference Guide (*only main symbols shown*)],
   text(size: 8.2pt, table(
     columns: 16,
-    inset: 4.6pt,
+    inset: 4.2pt,
     align: (right, left) * 8,
     stroke: 0.5pt + luma(200),
     fill: (x, _) => if calc.even(x) { rgb("#f0f0f0") } else { none },
