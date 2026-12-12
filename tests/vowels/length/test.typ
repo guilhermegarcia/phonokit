@@ -16,5 +16,6 @@
 // i), only uː is red, and only the short i is blue
 #vowels("i i: u u:", highlight: ("i:",), phoneme-colors: ("u:": red, "i": blue), scale: 0.5)
 
-// A bare vowel doesn't match its long variant: nothing is highlighted
-#vowels("i: e", highlight: ("i",), scale: 0.5)
+// A bare vowel doesn't match its long variant (highlight: ("i",) is an error,
+// see vowels/logic-refs), so this chart has nothing highlighted
+#vowels("i: e", scale: 0.5)

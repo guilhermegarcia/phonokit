@@ -342,7 +342,24 @@
   // Columns are drawn in this order; the alveolo-palatal column (index 11) sits after Retroflex.
   // `delete-cols` positions follow the drawn order, so map them to internal place indices.
   let col-order = (0, 1, 2, 3, 4, 5, 11, 6, 7, 8, 9, 10)
-  let delete-cols = delete-cols.filter(i => i >= 0 and i < col-order.len()).map(i => col-order.at(i))
+  // An index outside the chart used to be ignored silently.
+  for i in delete-cols {
+    if type(i) != int or i < 0 or i >= col-order.len() {
+      panic(
+        "consonants(): delete-cols: " + repr(i) + " is not a column. Columns are 0 to "
+          + str(col-order.len() - 1) + " in drawn order (0 = bilabial ... 11 = glottal).",
+      )
+    }
+  }
+  for i in delete-rows {
+    if type(i) != int or i < 0 or i >= manners.len() {
+      panic(
+        "consonants(): delete-rows: " + repr(i) + " is not a row. Rows are 0 to "
+          + str(manners.len() - 1) + " (0 = plosive ... 7 = lateral approximant).",
+      )
+    }
+  }
+  let delete-cols = delete-cols.map(i => col-order.at(i))
 
   // Determine which consonants to plot
   let consonants-to-plot = ""

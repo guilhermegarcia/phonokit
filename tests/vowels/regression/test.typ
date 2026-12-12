@@ -68,7 +68,7 @@
 #pagebreak()
 #vowels("all", arrows: (("i", "u"), ("a", "i"), ("y", "2"), ("e", "o"), ("I", "U")), curved: true, arrow-style: "dashed")
 #pagebreak()
-#vowels("aeiou", arrows: (("i", "y"), ("a", "x")), highlight: ("y", "u"))
+#vowels("aeiou", arrows: (("i", "y"),), highlight: ("u",)) // "x" and highlight "y": see vowels/logic-refs
 #pagebreak()
 #vowels("aeiou", shift: (("i", 0.5, -0.3), ("u", -0.4, 0.2)), phoneme-colors: ("i": red), highlight: (("i", 0.5, -0.3),))
 #pagebreak()

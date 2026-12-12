@@ -8,12 +8,14 @@
 
   for unit in units {
     if unit.len() > 0 {
-      // Extract the last character as the level
-      let level-str = unit.at(unit.len() - 1)
+      // Extract the last character as the level. A syllable without one used to
+      // fail with "string contains invalid digits".
+      let level-str = unit.clusters().last()
+      if level-str not in "0123456789" { return (bad: unit) }
       let level = int(level-str)
 
       // Extract everything except the last character as the syllable
-      let syllable = unit.slice(0, unit.len() - 1)
+      let syllable = unit.clusters().slice(0, -1).join(default: "")
 
       parsed.push((text: syllable, level: level))
     }
@@ -45,7 +47,11 @@
   // Determine input format
   if args.pos().len() == 1 and type(args.pos().at(0)) == str {
     // String format: "te2.ne1.see3"
-    data = parse-grid-string(args.pos().at(0)).map(item => {
+    let parsed = parse-grid-string(args.pos().at(0))
+    if type(parsed) == dictionary {
+      return text(fill: red, weight: "bold")[⚠ Error: Syllable #raw(repr(parsed.bad)) has no stress level. End each syllable with a digit, e.g. "bu3.tter1.fly2".]
+    }
+    data = parsed.map(item => {
       let syllable = if ipa == true { ipa-to-unicode(item.text) } else { tone-letters(item.text) }
       (text: context tone-runs(text(font: phonokit-font.get(), syllable)), level: item.level)
     })

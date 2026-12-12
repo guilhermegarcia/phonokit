@@ -384,6 +384,65 @@
   let shifted-vowel-text = (size, phoneme) => styled-text(size, phoneme,
     fill: { let c = color-of(phoneme); if c != none { c } else { shift-color } })
 
+  let preset-name = if vowel-string != none and vowel-string in language-vowels {
+    vowel-string
+  } else {
+    lang
+  }
+  let nasal-bases = if preset-name != none and preset-name in language-nasal-vowels {
+    language-nasal-vowels.at(preset-name)
+  } else {
+    nasal-target-vowels
+  }
+  // auto: a custom string that writes a nasal vowel ("aã", "ã:") wants it
+  // drawn; presets stay oral unless asked
+  let show-nasals = if nasals == auto { nasal-target-vowels.len() > 0 } else { nasals }
+
+  // An arrow endpoint or highlight that is not a vowel of the chart used to be
+  // dropped silently. Checked here, outside `context`, so the error is raised
+  // as soon as vowels() is called. Valid: a plotted variant ("i", "i:"), a
+  // drawn nasal copy ("ã"), and, for arrows, any vowel phonokit knows that is
+  // not plotted (it sits at its usual position) or a shifted copy.
+  {
+    let nasal-keys = if show-nasals {
+      vowels-to-plot.clusters()
+        .filter(v => v in vowel-data and v in nasal-bases)
+        .map(v => parsed-nasal-variants.at(v, default: (v + "̃",)))
+        .flatten()
+        .map(k => k.normalize(form: "nfd"))
+    } else { () }
+    let is-nasal(key) = key.normalize(form: "nfd") in nasal-keys
+    let endpoint-ok(e) = {
+      if type(e) != str { return strip-length(ipa-to-unicode(e.at(0))) in vowel-data }
+      let key = ipa-to-unicode(e)
+      let v = strip-length(key)
+      resolve-variant(variants, key) != none or is-nasal(key) or (v in vowel-data and v not in variants)
+    }
+    let plotted-list = variants.values().flatten().join(" ")
+    for arrow in arrows {
+      for e in (arrow.at(0), arrow.at(1)) {
+        if not endpoint-ok(e) {
+          panic(
+            "vowels(): arrows refers to " + repr(if type(e) == str { e } else { e.at(0) })
+              + ", which is not a vowel of this chart. Plotted: " + plotted-list + ".",
+          )
+        }
+      }
+    }
+    for h in highlight {
+      let ok = if type(h) == str {
+        let key = ipa-to-unicode(h)
+        resolve-variant(variants, key) != none or is-nasal(key)
+      } else { strip-length(ipa-to-unicode(h.at(0))) in vowel-data }
+      if not ok {
+        panic(
+          "vowels(): highlight refers to " + repr(if type(h) == str { h } else { h.at(0) })
+            + ", which is not a vowel of this chart. Plotted: " + plotted-list + ".",
+        )
+      }
+    }
+  }
+
   // Context: length-marked variants are measured to lay them out side by side
   context canvas({
     import draw: *
@@ -557,16 +616,6 @@
     let shifted-obs = shift
       .filter(s => strip-length(ipa-to-unicode(s.at(0))) in vowel-data)
       .map(s => shift-centre(ipa-to-unicode(s.at(0)), s.at(1), s.at(2)))
-    let preset-name = if vowel-string != none and vowel-string in language-vowels {
-      vowel-string
-    } else {
-      lang
-    }
-    let nasal-bases = if preset-name != none and preset-name in language-nasal-vowels {
-      language-nasal-vowels.at(preset-name)
-    } else {
-      nasal-target-vowels
-    }
     // How far up a nasal copy must sit for its ink to just touch the oral
     // glyph below: the oral glyph's ink above its center plus the nasal
     // glyph's ink below its center. Labels are centered on the band between
@@ -586,9 +635,6 @@
     let nasal-dy-at(y) = calc.max(scaled-nasal-dy, ..vowel-positions
       .filter(vp => vp.vowel in nasal-bases and calc.abs(vp.pos.at(1) - y) <= 0.001)
       .map(vp => nasal-touch(vp.vowel) + nasal-room))
-    // auto: a custom string that writes a nasal vowel ("aã", "ã:") wants it
-    // drawn; presets stay oral unless asked
-    let show-nasals = if nasals == auto { nasal-target-vowels.len() > 0 } else { nasals }
     let nasal-positions = if show-nasals {
       vowel-positions
         .filter(vp => vp.vowel in nasal-bases)

@@ -7,7 +7,6 @@
 //
 // Arguments:
 // - body (content): The example content
-// - number-dy (length): Vertical offset for the number (optional; default: 0.4em)
 // - caption (string): Caption for outline (hidden in document; optional)
 // - title (content): Optional title shown on the same line as the number
 // - labels (array): Optional labels for sub-examples in list mode (e.g., (<s1a>, <s1b>))
@@ -196,7 +195,6 @@
 
 // Main example function
 #let ex(
-  number-dy: 0.4em,
   caption: none,
   title: none,
   labels: (),

@@ -1013,7 +1013,6 @@
 ///
 /// Arguments:
 /// - body (content): The example content
-/// - number-dy (length): Vertical offset for the number (optional; default: 0.4em)
 /// - caption (string): Caption for outline (hidden in document; optional)
 /// - title (string, optional): Title for the example (default: none)
 /// - labels (array): Array of labels for sub-examples (default: ())

@@ -149,7 +149,40 @@
       name-to-node.at(ref)
     } else {
       assert(type(ref) == array and ref.len() == 2, message: arg-name + " node references must be `(level, col)` or a string key")
-      (ref.at(0), ref.at(1))
+      // A position outside the grid used to fail with "array index out of bounds"
+      let (l, c) = (ref.at(0), ref.at(1))
+      if type(l) != int or l < 0 or l >= levels.len() {
+        panic(
+          "multi-tier(): " + arg-name + " refers to level " + repr(l) + ", but there are "
+            + str(levels.len()) + " levels (0 to " + str(levels.len() - 1) + ").",
+        )
+      }
+      let cols = levels.at(l).len()
+      if type(c) != int or c < 0 or c >= cols {
+        panic(
+          "multi-tier(): " + arg-name + " refers to (" + str(l) + ", " + repr(c) + "), but level " + str(l)
+            + " has " + str(cols) + " positions (0 to " + str(cols - 1) + ").",
+        )
+      }
+      (l, c)
+    }
+  }
+  let check-level(arg-name, l) = {
+    if type(l) != int or l < 0 or l >= levels.len() {
+      panic(
+        "multi-tier(): " + arg-name + " refers to level " + repr(l) + ", but there are "
+          + str(levels.len()) + " levels (0 to " + str(levels.len() - 1) + ").",
+      )
+    }
+  }
+  for l in ipa { check-level("ipa", l) }
+  for tl in tier-labels { check-level("tier-labels", tl.at(0)) }
+  for i in arrow-delinks {
+    if type(i) != int or i < 0 or i >= arrows.len() {
+      panic(
+        "multi-tier(): arrow-delinks: " + repr(i) + " is not an arrow. There are " + str(arrows.len())
+          + " arrows (0 to " + str(arrows.len() - 1) + ").",
+      )
     }
   }
 

@@ -196,6 +196,33 @@
   }
 }
 
+#let prosody-error(body) = context {
+  if short-warnings.get() {
+    text(fill: red, weight: "bold")[Ill-formed: see manual]
+  } else {
+    text(fill: red, weight: "bold")[⚠ Error: #body]
+  }
+}
+
+// Feet are written in parentheses: "(pa.ra)(pa.ra)". A dangling "(" or ")"
+// used to be accepted silently (an unclosed foot ran to the end of the word).
+// Returns an error message, or none when the parentheses are balanced.
+#let paren-error(input) = {
+  if type(input) != str { return none }
+  let depth = 0
+  for c in input.clusters() {
+    if c == "(" {
+      depth += 1
+      if depth > 1 { return prosody-error[Feet can't be nested in "#as-typed(input)". Close each #raw("(") before opening another.] }
+    } else if c == ")" {
+      depth -= 1
+      if depth < 0 { return prosody-error[Unbalanced parentheses in "#as-typed(input)": a #raw(")") has no matching #raw("(").] }
+    }
+  }
+  if depth > 0 { return prosody-error[Unbalanced parentheses in "#as-typed(input)": a #raw("(") is never closed.] }
+  none
+}
+
 // A command #ipa() doesn't know would otherwise be drawn letter by letter
 #let unknown-command-warning(input) = {
   let unknown = unknown-commands(input)
@@ -1287,6 +1314,8 @@
 #let word(input, foot: "R", scale: 1.0, symbol: ("ω", "Σ", "σ"), distance: none, spacing: "auto", empty-nucleus: false) = {
   let unknown = unknown-command-warning(input)
   if unknown != none { return unknown }
+  let parens = paren-error(input)
+  if parens != none { return parens }
   check-spacing(spacing)
   // Convert IPA-style input to Unicode
   let converted = convert-prosody-input(input)
@@ -1715,6 +1744,8 @@
 #let foot-mora(input, coda: false, scale: 1.0, symbol: ("Σ", "σ", "μ"), distance: none, spacing: "auto") = {
   let unknown = unknown-command-warning(input)
   if unknown != none { return unknown }
+  let parens = paren-error(input)
+  if parens != none { return parens }
   check-spacing(spacing)
   // Check for problematic diacritic sequences
   let problematic-sequences = ("''", ",,", "\\* \\*", "\\t \\t", "::", "((", "))")
@@ -1993,6 +2024,8 @@
 #let word-mora(input, foot: "R", coda: false, scale: 1.0, symbol: ("ω", "Σ", "σ", "μ"), distance: none, spacing: "auto") = {
   let unknown = unknown-command-warning(input)
   if unknown != none { return unknown }
+  let parens = paren-error(input)
+  if parens != none { return parens }
   check-spacing(spacing)
   // Check for problematic diacritic sequences
   let problematic-sequences = ("''", ",,", "\\* \\*", "\\t \\t", "::", "((", "))")

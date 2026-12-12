@@ -25,6 +25,36 @@
 }
 
 // --- Helper: Parse Violation String ---
+// Check that candidates, constraints, violations (and weights, when given)
+// line up. A mismatch used to drop cells silently or fail with an unrelated
+// table error ("cell's colspan would cause it to exceed...").
+#let check-ot-shape(fname, candidates, constraints, violations, weights: none) = {
+  let nc = constraints.len()
+  if violations.len() != candidates.len() {
+    panic(
+      fname + "(): " + str(candidates.len()) + " candidates but " + str(violations.len())
+        + " violation rows. Give one row per candidate.",
+    )
+  }
+  for (i, row) in violations.enumerate() {
+    if type(row) != array {
+      panic(fname + "(): violation row " + str(i + 1) + " must be an array, one entry per constraint.")
+    }
+    if row.len() != nc {
+      panic(
+        fname + "(): violation row " + str(i + 1) + " has " + str(row.len()) + " entries but there are "
+          + str(nc) + " constraints. Give one entry per constraint.",
+      )
+    }
+  }
+  if weights != none and weights.len() != nc {
+    panic(
+      fname + "(): " + str(weights.len()) + " weights but " + str(nc)
+        + " constraints. Give one weight per constraint.",
+    )
+  }
+}
+
 #let format-viol(v) = {
   if v == "" { return [] }
   let parts = ()
@@ -213,6 +243,15 @@
 ) = {
   // 1. Validation and Truncation
   assert(constraints.len() <= 20, message: "Maximum 20 constraints allowed in tableau")
+  check-ot-shape("tableau", candidates, constraints, violations)
+  if winner != none and (type(winner) != int or winner < 0 or winner >= candidates.len()) {
+    panic("tableau(): winner: " + repr(winner) + " is not a candidate. Use a position from 0 to " + str(candidates.len() - 1) + ", or none for no winner.")
+  }
+  for d in dashed-lines {
+    if type(d) != int or d < 0 or d >= constraints.len() - 1 {
+      panic("tableau(): dashed-lines: " + repr(d) + " is not a line between two constraints. Use a position from 0 to " + str(constraints.len() - 2) + ".")
+    }
+  }
 
   // Truncate constraint names to 20 characters
   let constraints = constraints.map(c => {
@@ -414,6 +453,7 @@
 ) = {
   // 1. Validation and Truncation
   assert(constraints.len() <= 20, message: "Maximum 20 constraints allowed")
+  check-ot-shape("hg", candidates, constraints, violations, weights: weights)
   let letter-labels = "abcdefghijklmnopqrstuvwxyz"
 
   // Truncate constraint names to 15 characters
@@ -580,6 +620,10 @@
 ) = {
   // 1. Validation and Truncation
   assert(constraints.len() <= 20, message: "Maximum 20 constraints allowed")
+  check-ot-shape("nhg-demo", candidates, constraints, violations, weights: weights)
+  if probabilities != none and probabilities.len() != candidates.len() {
+    panic("nhg-demo(): " + str(probabilities.len()) + " probabilities but " + str(candidates.len()) + " candidates. Give one probability per candidate.")
+  }
   let letter-labels = "abcdefghijklmnopqrstuvwxyz"
 
   // Truncate constraint names to 15 characters
@@ -794,6 +838,10 @@
 ) = {
   // 1. Validation and Truncation
   assert(constraints.len() <= 20, message: "Maximum 20 constraints allowed")
+  check-ot-shape("nhg", candidates, constraints, violations, weights: weights)
+  if type(num-simulations) != int or num-simulations < 1 {
+    panic("nhg(): num-simulations must be a whole number of at least 1, got " + repr(num-simulations) + ".")
+  }
   let letter-labels = "abcdefghijklmnopqrstuvwxyz"
 
   // Truncate constraint names to 15 characters
@@ -1060,6 +1108,7 @@
 ) = {
   // 1. Validation and Truncation
   assert(constraints.len() <= 20, message: "Maximum 20 constraints allowed in maxent")
+  check-ot-shape("maxent", candidates, constraints, violations, weights: weights)
   let letter-labels = "abcdefghijklmnopqrstuvwxyz"
 
   // Truncate constraint names to 15 characters

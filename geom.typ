@@ -1408,6 +1408,10 @@
   //   #geom(ph: "O", root: ("+son", "+approx"))  ← root replaces preset's root
   // Sagey model uses presets-sagey for vowels; consonants fall back to geom-presets.
   let ph-key = if ph != none { ph-bare(ph) } else { none }
+  // An unknown ph used to be ignored, drawing a bare root with no error.
+  if ph-key != none and ph-key not in geom-presets {
+    return text(fill: red)[*Error:* No feature-geometry preset for #raw(repr(ph)).]
+  }
   let spec = if ph-key != none and ph-key in geom-presets {
     let preset-dict = if model == "sagey" and ph-key in presets-sagey {
       presets-sagey
@@ -1469,6 +1473,25 @@
   let nodes = apply-general-nudge(nodes)
   // Tag with tree index 1 (single tree)
   let nodes = nodes.map(e => (..e, tidx: 1))
+
+  // Node names: bare ("nasal") or with the tree index ("nasal1"); both are
+  // accepted in position, delinks and highlight. A name that is not a node
+  // used to be ignored silently (highlight then dimmed every node).
+  let bare-names = nodes.map(e => node-name(e.label, 1).slice(0, -1))
+  let to-bare(arg, name) = {
+    if type(name) != str { panic("geom(): " + arg + " entries must be node names (strings), got " + repr(name) + ".") }
+    if name in bare-names { return name }
+    if name.ends-with("1") and name.slice(0, -1) in bare-names { return name.slice(0, -1) }
+    panic(
+      "geom(): " + arg + " refers to \"" + name + "\", which is not a node of this tree. Nodes: "
+        + bare-names.dedup().join(", "),
+    )
+  }
+  let position = if position.len() > 0 and type(position.at(0)) == str { (position,) } else { position }
+  let position = position.map(p => (to-bare("position", p.at(0)), ..p.slice(1)))
+  let delinks = (if type(delinks) == str { (delinks,) } else { delinks }).map(d => to-bare("delinks", d))
+  let highlight = (if type(highlight) == str { (highlight,) } else { highlight }).map(h => to-bare("highlight", h) + "1")
+
   let nodes = apply-positions(nodes, position, false)
 
   // ── Render ────────────────────────────────────────────────────────────
@@ -1709,6 +1732,11 @@
       (..spec, ph: ph-key.trim("ː", at: end, repeat: false).trim(":", at: end, repeat: false))
     } else if ph-key != ph-raw { (..spec, ph: ph-key) } else { spec }
 
+    // An unknown ph used to be ignored, drawing a bare root with no error.
+    if "ph" in spec and spec.at("ph") != none and ph-bare(spec.at("ph")) not in geom-presets {
+      return text(fill: red)[*Error:* No feature-geometry preset for #raw(repr(spec.at("ph"))) (tree #(idx + 1)).]
+    }
+
     // Resolve preset if ph key is present; explicit spec keys override the preset.
     // Sagey model uses presets-sagey for vowels; consonants fall back to geom-presets.
     let spec = if "ph" in spec and ph-bare(spec.at("ph")) in geom-presets {
@@ -1783,6 +1811,31 @@
     }
     x-cursor = x-cursor + tree-w(tree) * ts + gap
   }
+  // Every node name passed in must exist; one that does not used to be
+  // ignored silently (no arrow, no delink, or every node dimmed).
+  let names = all-nodes.map(e => node-name(e.label, e.tidx))
+  let check-name(arg, name) = {
+    if name not in names {
+      panic(
+        "geom-group(): " + arg + " refers to " + repr(name) + ", which is not a node. "
+          + "Names end in the tree's number, e.g. \"nasal2\" for the nasal node of the second tree. Nodes: "
+          + names.dedup().join(", "),
+      )
+    }
+  }
+  let position = if position.len() > 0 and type(position.at(0)) == str { (position,) } else { position }
+  for p in position { check-name("position", p.at(0)) }
+  let delinks = if type(delinks) == str { (delinks,) } else { delinks }
+  for d in delinks { check-name("delinks", d) }
+  let highlight = if type(highlight) == str { (highlight,) } else { highlight }
+  for h in highlight { check-name("highlight", h) }
+  for a in arrows {
+    if type(a) == dictionary { check-name("arrows", a.at("from")); check-name("arrows", a.at("to")) } else {
+      check-name("arrows", a.at(0))
+      check-name("arrows", a.at(1))
+    }
+  }
+
   let all-nodes = apply-positions(all-nodes, position, true)
 
   // ── Render ────────────────────────────────────────────────────────────

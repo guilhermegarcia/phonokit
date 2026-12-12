@@ -17,6 +17,65 @@
   gloss: "",
   dash: "dashed",
 ) = {
+  // Positions are 0-based. A position outside the segments used to fail with
+  // a CeTZ message ("Unknown element 'n9'") or, in delinks, highlight, float
+  // and multilinks, to be ignored silently.
+  let n = segments.len()
+  if features.len() > n {
+    panic(
+      "autoseg(): " + str(features.len()) + " features but " + str(n)
+        + " segments. Give at most one feature per segment (\"\" for none).",
+    )
+  }
+  let pos-ok(p) = type(p) == int and p >= 0 and p < n
+  let check-pos(arg, p) = {
+    if not pos-ok(p) {
+      panic(
+        "autoseg(): " + arg + " refers to position " + repr(p) + ", but there are " + str(n)
+          + " segments (positions 0 to " + str(n - 1) + ").",
+      )
+    }
+  }
+  // A feature position, optionally with a branch: 2 or (2, 1)
+  let check-feat(arg, idx) = {
+    let (p, sub) = if type(idx) == array { (idx.at(0), idx.at(1, default: none)) } else { (idx, none) }
+    check-pos(arg, p)
+    // A link from an empty slot drew a line that started from nothing
+    if features.at(p, default: "") in ("", ()) {
+      panic(
+        "autoseg(): " + arg + " refers to position " + str(p)
+          + ", which has no feature. Give it one in `features`, or use another position.",
+      )
+    }
+    if sub != none {
+      let f = features.at(p, default: "")
+      let branches = if type(f) == array { f.len() } else { 1 }
+      if type(sub) != int or sub < 0 or sub >= branches {
+        panic(
+          "autoseg(): " + arg + " refers to " + repr(idx) + ", but position " + str(p) + " has "
+            + str(branches) + " feature(s) (branches 0 to " + str(branches - 1) + ").",
+        )
+      }
+    }
+  }
+  for link in links {
+    let (src, dest) = if type(link) == dictionary {
+      (link.at("from", default: 0), link.at("to", default: 0))
+    } else { (link.at(0), link.at(1)) }
+    check-feat("links", src)
+    check-pos("links", if type(dest) == array { dest.at(0) } else { dest })
+  }
+  for d in delinks {
+    check-feat("delinks", d.at(0))
+    check-pos("delinks", if type(d.at(1)) == array { d.at(1).at(0) } else { d.at(1) })
+  }
+  for h in highlight { check-feat("highlight", h) }
+  for f in float { check-pos("float", f) }
+  for entry in multilinks {
+    check-feat("multilinks", entry.at(0))
+    for p in entry.at(1) { check-pos("multilinks", p) }
+  }
+
   // Tier labels are plain text, but tone commands give Chao letters: "\tone{51}" → ˥˩
   let to-label(f) = if type(f) == str { tone-letters(f) } else { f }
   let features = features.map(f => if type(f) == array { f.map(to-label) } else { to-label(f) })

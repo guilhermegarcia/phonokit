@@ -117,6 +117,28 @@
     }
   }
 
+  // A contradictory ranking (A ≫ B and B ≫ A, or a longer loop) used to be
+  // drawn anyway. A ranking must not lead back to its own start.
+  for start in all-constraints {
+    let frontier = ((start, (start,)),)
+    let seen = ()
+    while frontier.len() > 0 {
+      let (node, trail) = frontier.remove(0)
+      for (a, b) in edges.filter(e => e.at(0) == node) {
+        if b == start {
+          panic(
+            "hasse(): the ranking is contradictory: " + (trail + (b,)).join(" ≫ ")
+              + ". A constraint cannot dominate itself.",
+          )
+        }
+        if b not in seen {
+          seen.push(b)
+          frontier.push((b, trail + (b,)))
+        }
+      }
+    }
+  }
+
   // Compute transitive reduction (remove redundant edges)
   // For each edge (A, C), check if there's a path A -> B -> C
   let reduced-edges = ()

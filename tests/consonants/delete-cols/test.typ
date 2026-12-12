@@ -8,6 +8,7 @@
 #all(delete-cols: (11,))
 #all(delete-cols: (0, 1, 2, 3, 4, 5, 6))
 #consonants("english", delete-cols: (7,), scale: 0.45)
-// Ignored positions: both tables must match the default English table
-#consonants("english", delete-cols: (-1, 12), scale: 0.45)
+// Out-of-range positions (-1, 12) are an error, see consonants/logic-delete;
+// both tables are the default English table
+#consonants("english", scale: 0.45)
 #consonants("english", scale: 0.45)
