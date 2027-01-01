@@ -20,6 +20,11 @@
 #let stagger-dy = 0.38  // extra downward step per sibling in an all-leaf group
 #let ml-stagger-dy = 0.70  // step for 2nd+ leading leaves before a non-leaf (e.g. [cont] before C-place)
 #let nonleaf-stagger-dy = 0.38  // extra downward step per sibling in an all-non-leaf group
+
+// These distances leave room for labels in text of up to 12pt. In larger text the canvas
+// unit grows too, so the tree keeps its proportions and the labels stay apart.
+#let canvas-unit(scale-factor) = scale-factor * 1cm * calc.max(1, text.size / 12pt)
+
 // ── Label abbreviations ──────────────────────────────────────────────────────
 // Maps bare argument names → short display/anchor forms.
 // Split a label into (sign, bare-base).  "+anterior" → ("+", "anterior").
@@ -964,7 +969,10 @@
 
     if e.label.ends-with("continuant") {
       let cont-nudge = if not has-lab and has-cor and has-dor { -0.40 } else { 0 }
-      (..e, x: base-x + 2.80 + cont-nudge, par: new-par)
+      // This place suits wide trees. In others it can be on the line to C-place: then go left of it.
+      let (x, oc-x) = (base-x + 2.80 + cont-nudge, new-par.at(0))
+      let left = if e.label == "continuant" { 0.33 } else { 0.46 }
+      (..e, x: if x > oc-x - left and x < oc-x + 0.80 { oc-x - left } else { x }, par: new-par)
     } else if e.label == "labial" {
       // Only nudge toward [cor] when [cor] is actually present.
       // Amount increases when [dor] is also there (three-way spread needs more room).
@@ -1100,6 +1108,42 @@
   }
 }
 
+// ── Room under the root ──────────────────────────────────────────────────────
+// "laryngeal", [nasal] and "oral cavity" hang side by side, and the nudges only make room
+// for them in full trees. Here the others are moved apart, evenly around the root. A tree
+// with enough room stays as it is. Widths are those of the English labels in 12pt text.
+#let apply-root-room(nodes) = {
+  let lar = nodes.position(e => e.label == "laryngeal")
+  let oc = nodes.position(e => e.label == "oral cavity")
+  if lar == none or oc == none { return nodes }
+  let nas = nodes.position(e => e.label.ends-with("nasal"))
+  let (root-x, lar-x, oc-x) = (nodes.first().x, nodes.at(lar).x, nodes.at(oc).x)
+
+  // Nodes come in pre-order, so a subtree is a run of the array
+  let lar-sub = nodes.slice(lar, if nas == none { oc } else { nas })
+  let lar-reach = calc.max(..lar-sub.map(e => e.x)) - lar-x
+  let room = calc.max(1.50, lar-reach + 1.15)
+  let far = oc-x - lar-x
+
+  // [nasal] hangs between the lines to the other two, which are 53% of the way at its top.
+  // In vocoids it can hang lower, beside the two labels, which takes more room.
+  let between(l, r) = root-x + 0.53 * ((l + r) / 2 - root-x)
+  let nas-w = if nas == none { 0.0 } else if nodes.at(nas).label == "nasal" { 0.93 } else { 1.23 }
+  let nas-fits = nas == none or {
+    let (x, y) = (nodes.at(nas).x, nodes.at(nas).y)
+    calc.abs(x - between(lar-x, oc-x)) <= (0.53 * far - nas-w) / 2 and (y > -1 or far > 2.90)
+  }
+  if far >= room and nas-fits { return nodes }
+
+  let room = calc.max(far, room, (nas-w + 0.14) / 0.53)
+  let (lar-to, oc-to) = if room > far { (root-x - room / 2, root-x + room / 2) } else { (lar-x, oc-x) }
+  nodes.enumerate().map(((i, e)) => {
+    if i == nas { return (..e, x: between(lar-to, oc-to), y: -0.81) }
+    let dx = if i >= oc { oc-to - oc-x } else if i >= lar { lar-to - lar-x } else { 0.0 }
+    (..e, x: e.x + dx, par: if i in (0, lar, oc) { e.par } else { (e.par.at(0) + dx, e.par.at(1)) })
+  })
+}
+
 // ── General post-layout nudge (all tree types) ───────────────────────────────
 // When [voice] and [continuant] coexist they end up at nearly the same vertical
 // level and close in x, causing overlap. Push [voice] down unconditionally.
@@ -1203,7 +1247,7 @@
     e.label.ends-with("lateral") and e.par == (cor-lat-host.x, cor-lat-host.y)
   ))
 
-  nodes.map(e => {
+  apply-root-room(nodes.map(e => {
     // [voice] drops down when [continuant] is also present (avoids overlap).
     let e2 = if has-cont and (e.label == "voice" or e.label.ends-with("voice")) {
       (..e, y: e.y - 0.80)
@@ -1264,7 +1308,7 @@
       } else { e2.par }
       (..e2, x: e2.x + oc-center-shift, par: new-par)
     } else { e2 }
-  })
+  }))
 }
 
 /// Draw a feature-geometry tree for a consonant or vocoid.
@@ -1315,7 +1359,7 @@
 ///   `"+"` → `[+lateral]`, `"-"` → `[−lateral]`. Attachment depends on `model`:
 ///   under the oral cavity (sibling of `[continuant]`) for `"ch"`, under
 ///   `[coronal]` for `"sagey"`. In the Sagey case `[coronal]` is shown automatically.
-/// - scale (number): Uniform scale factor (default: 1).
+/// - scale (number): Uniform scale factor (default: 1). In text above 12pt, the tree grows with the text.
 /// - position (array): Manual position tweaks. Each entry: `(key, dx, dy)` where
 ///   `key` is the bare argument name (`"continuant"`, `"oral-cavity"`) and `dx`/`dy`
 ///   are canvas-unit offsets (positive x = right, positive y = up).
@@ -1505,7 +1549,8 @@
   let y-min = nodes.fold(0.0, (acc, e) => calc.min(acc, e.y))
 
   context {
-    let em-in-cu = text.size / (scale-factor * 1cm)
+    let unit = canvas-unit(scale-factor)
+    let em-in-cu = text.size / unit
     let timing-gap = 0.65 // vertical gap from root to timing tier
     let timing-y = 0.55 + timing-gap // y-coordinate of timing nodes (root at 0)
     let t-spacing = 0.55 // horizontal gap between timing nodes
@@ -1513,22 +1558,22 @@
     let y-top = if timing.len() > 0 {
       // timing nodes sit at timing-y; segment label (if any) floats above them
       let label-top = if seg-present {
-        timing-y + 0.45 + text.size * 0.84 / (scale-factor * 1cm)
+        timing-y + 0.45 + text.size * 0.84 / unit
       } else {
-        timing-y + text.size * 0.35 / (scale-factor * 1cm)
+        timing-y + text.size * 0.35 / unit
       }
       label-top
     } else if seg-present {
-      0.55 + text.size * 0.84 / (scale-factor * 1cm)
+      0.55 + text.size * 0.84 / unit
     } else {
-      text.size * 0.35 / (scale-factor * 1cm)
+      text.size * 0.35 / unit
     }
     let bl = (em-in-cu + (-y-min)) / (2 * em-in-cu + y-top - y-min)
     let fsz = text.size * 0.70 * scale-factor
     let font = phonokit-font.get()
 
     box(inset: 1em * scale-factor, baseline: bl * 100%, {
-      cetz.canvas(length: scale-factor * 1cm, {
+      cetz.canvas(length: unit, {
         import cetz.draw: *
 
         for entry in nodes {
@@ -1552,13 +1597,11 @@
           }
 
           if entry.kind == "root" {
-            content(
-              (entry.x, entry.y),
-              text(font: font, size: fsz, fill: nc, ui-geom-label("root", ui-locale)),
-              name: nname,
-            )
+            let root-label = text(font: font, size: fsz, fill: nc, ui-geom-label("root", ui-locale))
+            content((entry.x, entry.y), root-label, name: nname)
             if entry.feats.len() > 0 {
-              let mat-x = entry.x + 0.25
+              // Right of the label, which can reach past 0.25, as "racine" does
+              let mat-x = entry.x + calc.max(0.25, measure(root-label).width / (2 * unit))
               let items = entry.feats.map(f => {
                 let norm = f.replace("-", "−")
                 let (sign, base) = if norm.starts-with("±") { ("±", norm.slice("±".len())) } else if norm.starts-with(
@@ -1674,7 +1717,7 @@
 ///   `(from: str, to: str, color: color, ctrl: array)` dict (all keys except
 ///   `from`/`to` optional).
 /// - gap (number): Canvas-unit gap between trees (default: 1.5).
-/// - scale (number): Uniform scale factor (default: 1).
+/// - scale (number): Uniform scale factor (default: 1). In text above 12pt, the tree grows with the text.
 /// - model (str): Feature-geometry model for preset vowels. `"ch"` (default) or `"sagey"`.
 ///   Applies to all trees in the group. See `geom()` for details.
 /// - position (array): Manual position tweaks after layout. Each entry: `(key, dx, dy)`
@@ -1855,7 +1898,8 @@
   }
 
   context {
-    let em-in-cu-g = text.size / (scale-factor * 1cm)
+    let unit = canvas-unit(scale-factor)
+    let em-in-cu-g = text.size / unit
     let timing-gap = 0.65
     let timing-y = 0.55 + timing-gap
     let t-spacing = 0.55
@@ -1865,19 +1909,19 @@
         let (rx, ts, tt) = td
         let has-seg = seg-labels.any(sl => calc.abs(sl.at(0) - rx) < 0.001)
         if has-seg {
-          (timing-y + 0.45 + text.size * 0.84 / (scale-factor * 1cm)) * ts
+          (timing-y + 0.45 + text.size * 0.84 / unit) * ts
         } else {
-          (timing-y + text.size * 0.35 / (scale-factor * 1cm)) * ts
+          (timing-y + text.size * 0.35 / unit) * ts
         }
       })
       let seg-tops = seg-labels
         .filter(sl => not sl.at(5))
-        .map(sl => 0.55 * sl.at(2) + text.size * 0.84 / (scale-factor * 1cm))
+        .map(sl => 0.55 * sl.at(2) + text.size * 0.84 / unit)
       let all-tops = timing-tops + seg-tops
       if all-tops.len() > 0 {
-        all-tops.fold(text.size * 0.35 / (scale-factor * 1cm), calc.max)
+        all-tops.fold(text.size * 0.35 / unit, calc.max)
       } else {
-        text.size * 0.35 / (scale-factor * 1cm)
+        text.size * 0.35 / unit
       }
     }
     let bl-g = (em-in-cu-g + (-y-min-g)) / (2 * em-in-cu-g + y-top-g - y-min-g)
@@ -1885,7 +1929,7 @@
     let font = phonokit-font.get()
 
     box(inset: 1em * scale-factor, baseline: bl-g * 100%, {
-      cetz.canvas(length: scale-factor * 1cm, {
+      cetz.canvas(length: unit, {
         import cetz.draw: *
 
         // Draw all tree nodes
@@ -1912,13 +1956,11 @@
           }
 
           if entry.kind == "root" {
-            content(
-              (entry.x, entry.y),
-              text(font: font, size: efsz, fill: nc, ui-geom-label("root", ui-locale)),
-              name: nname,
-            )
+            let root-label = text(font: font, size: efsz, fill: nc, ui-geom-label("root", ui-locale))
+            content((entry.x, entry.y), root-label, name: nname)
             if entry.feats.len() > 0 {
-              let mat-x = entry.x + 0.25 * ts
+              // Right of the label, which can reach past 0.25, as "racine" does
+              let mat-x = entry.x + calc.max(0.25 * ts, measure(root-label).width / (2 * unit))
               let items = entry.feats.map(f => {
                 let norm = f.replace("-", "−")
                 let (sign, base) = if norm.starts-with("±") { ("±", norm.slice("±".len())) } else if norm.starts-with(

@@ -1199,7 +1199,8 @@
 ///   up to 3 values controls `[open1]`/`[open2]`/`[open3]`:
 ///   `aperture: ("-", "+", "-")` → close-mid height.
 /// - tense (bool, str): `[tense]` under vocalic. Same sign convention as `nasal`.
-/// - scale (number): Uniform scale factor (default: 1.0).
+/// - scale (number): Uniform scale factor (default: 1.0). In text above 12pt, the tree
+///   grows with the text.
 /// - position (array): Manual layout tweaks. Each entry: `("node-key", dx, dy)`.
 ///   Node keys are bare argument names, e.g. `"continuant"`, `"oral-cavity"`.
 /// - delinks (array): Node keys whose line to their parent is replaced with a
@@ -1250,7 +1251,8 @@
 ///     Overrides `curved` when set.
 ///   All keys except `from`/`to` are optional.
 /// - gap (number): Canvas-unit gap between trees (default: 1.5).
-/// - scale (number): Uniform scale factor for the whole group (default: 1.0).
+/// - scale (number): Uniform scale factor for the whole group (default: 1.0). In text
+///   above 12pt, the trees grow with the text.
 /// - ui-lang (string): UI label language. Supported aliases: en/english, fr/french,
 ///   pt/portuguese (default: "en")
 /// - model (str): `"ch"` (default) or `"sagey"`. Applies to all trees.
