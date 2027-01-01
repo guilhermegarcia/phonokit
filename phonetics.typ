@@ -1,5 +1,5 @@
 #import "@preview/cetz:0.5.3"
-#import "@preview/lilaq:0.6.0" as lq
+#import "@preview/lilaq:0.7.0" as lq
 #import "ipa.typ": ipa-to-unicode, tone-runs
 #import "_config.typ": phonokit-font
 #import "vowels.typ": language-vowels
@@ -483,10 +483,11 @@
         legend: none,
         ..centroids.map(ct => if ellipse {
           lq.ellipse(
-            ct.f2 - ct.sd-f2,
-            ct.f1 - ct.sd-f1,
+            ct.f2,
+            ct.f1,
             width: ct.sd-f2 * 2,
             height: ct.sd-f1 * 2,
+            align: center + horizon,
             stroke: ellipse-stroke,
             fill: ellipse-fill,
           )
